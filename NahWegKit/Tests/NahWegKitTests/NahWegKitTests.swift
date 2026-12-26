@@ -262,6 +262,23 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertNil(result.legs[0].to.formerTrack)
     }
 
+    func testTrackNumbers() throws {
+        func place(_ stop: String, planned: String, now: String? = nil) throws -> Place {
+            try JSONDecoder().decode(Place.self, from: Data(
+                #"{"name":"X","lat":50,"lon":10,"stopId":"\#(stop)","scheduledTrack":"\#(planned)","track":"\#(now ?? planned)"}"#.utf8))
+        }
+        let herford = "de-DELFI_de:05758:1380:94:96"
+        XCTAssertEqual(try place(herford, planned: "96").displayTrack, "6")
+        XCTAssertEqual(try place(herford, planned: "96", now: "94").formerTrack, "6")
+        XCTAssertNil(try place(herford, planned: "96", now: "6").formerTrack)
+        XCTAssertEqual(try place("de-DELFI_de:05774:1:92:G2", planned: "G2").displayTrack, "2")
+        // Außerhalb der Region bleiben die Nummern unverändert.
+        XCTAssertEqual(try place("de-DELFI_de:05913:10:93:16", planned: "16").displayTrack, "16")
+        XCTAssertEqual(try place("de-DELFI_de:08111:6115:1:101", planned: "101").displayTrack, "101")
+        XCTAssertEqual(try place("de-DELFI_de:09162:1:1:91", planned: "91").displayTrack, "91")
+        XCTAssertNil(try place("de-DELFI_de:09162:5:47:88", planned: "88", now: "8").formerTrack)
+    }
+
     func testRefreshWindowAndStableIdentity() async throws {
         let planned = try await journey([live("RE1", ("08:00", "08:10"), ("08:00", "08:10"))])
         let late = try await journey([live("RE1", ("08:00", "08:10"), ("08:09", "08:20"))])

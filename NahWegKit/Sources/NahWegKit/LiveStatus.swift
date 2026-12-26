@@ -81,20 +81,32 @@ public extension Itinerary {
 }
 
 public extension Place {
-    /// Ohne das "Gl.", das manche Datensätze voranstellen.
-    var displayTrack: String? { Self.cleaned(track ?? scheduledTrack) }
+    /// Gleis, wie es am Bahnsteig steht.
+    var displayTrack: String? { signposted(track ?? scheduledTrack) }
 
     /// Ursprüngliches Gleis, falls es gewechselt hat.
     var formerTrack: String? {
-        guard let planned = Self.cleaned(scheduledTrack), let now = Self.cleaned(track), planned != now else { return nil }
+        guard let planned = signposted(scheduledTrack), let now = signposted(track), planned != now else { return nil }
+        // Plan "88", Echtzeit "8": dasselbe Gleis in zwei Schreibweisen, kein Wechsel.
+        if planned == "8" + now || planned == "9" + now { return nil }
         return planned
     }
 
-    private static func cleaned(_ track: String?) -> String? {
-        let text = track?
-            .replacingOccurrences(of: #"^(Gleis|Gl)\.?\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
+    private func signposted(_ track: String?) -> String? {
+        // Manche Datensätze stellen "Gl.", "Gleis" oder "G" voran.
+        let text = (track ?? "")
+            .replacingOccurrences(
+                of: #"^(Gleis|Gl|G)\.?\s*(?=\d)"#, with: "", options: [.regularExpression, .caseInsensitive])
             .trimmingCharacters(in: .whitespaces)
-        return text?.isEmpty == false ? text : nil
+        if text.isEmpty { return nil }
+
+        // In Ostwestfalen-Lippe (Gemeindeschlüssel 057…) stehen Gleise als
+        // 91–99 in den Daten, vor Ort als 1–9. Andere Regionen liefern die
+        // echten Nummern, deshalb gilt die Umrechnung nur dort.
+        if stopId?.contains("de:057") == true, text.count == 2, text.first == "9", text.last != "0" {
+            return String(text.suffix(1))
+        }
+        return text
     }
 }
 

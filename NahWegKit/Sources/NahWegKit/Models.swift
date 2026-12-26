@@ -86,6 +86,7 @@ public struct Place: Decodable, Hashable, Sendable {
     public let lon: Double
     public let track: String?
     public let scheduledTrack: String?
+    let stopId: String?
     public let arrival: Date?
     public let departure: Date?
     public let cancelled: Bool?
