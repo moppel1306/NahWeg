@@ -40,7 +40,7 @@ public extension Itinerary {
         var previous: Leg?
         var walkSeconds = 0
         for leg in legs {
-            if leg.isWalk {
+            if leg.isOwnWay {
                 walkSeconds += leg.duration
                 continue
             }

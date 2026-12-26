@@ -25,8 +25,8 @@ final class JourneySearch {
         didSet { waitLimitFile.save(waitLimit) }
     }
     /// Bleibt gespeichert und gilt ab der nächsten Suche.
-    var startRadius: StartRadius {
-        didSet { startRadiusFile.save(startRadius) }
+    var startAccess: StartAccess {
+        didSet { startAccessFile.save(startAccess) }
     }
     /// Blendet lange Wartezeiten nur für die aktuelle Suche ein.
     var showsLongWaits = false
@@ -43,7 +43,7 @@ final class JourneySearch {
     private var generation = 0
 
     private let waitLimitFile = LocalFile<WaitLimit>(url: LocalFile<WaitLimit>.defaultURL("Wartezeit.json"))
-    private let startRadiusFile = LocalFile<StartRadius>(url: LocalFile<StartRadius>.defaultURL("Umkreis.json"))
+    private let startAccessFile = LocalFile<StartAccess>(url: LocalFile<StartAccess>.defaultURL("Startweg.json"))
     let favorites = FavoriteRoutes()
     let frequentPlaces = FrequentPlaces()
     let client = TransitClient(userAgent: AppConfig.userAgent)
@@ -60,7 +60,7 @@ final class JourneySearch {
 
     init() {
         waitLimit = waitLimitFile.load() ?? .standard
-        startRadius = startRadiusFile.load() ?? .standard
+        startAccess = startAccessFile.load() ?? StartAccess()
     }
 
     func swapPlaces() { (from, to) = (to, from) }
@@ -83,7 +83,7 @@ final class JourneySearch {
             phase = .loading
 
             let page = try await client.journeys(
-                from: places.from, to: places.to, time: activeTime, radius: startRadius)
+                from: places.from, to: places.to, time: activeTime, access: startAccess)
             guard current == generation else { return }
             found = page.itineraries
             cursor = page.cursor
@@ -132,7 +132,7 @@ final class JourneySearch {
         defer { isLoadingMore = false }
         do {
             let page = try await client.journeys(
-                from: places.from, to: places.to, time: activeTime, radius: startRadius, cursor: cursor)
+                from: places.from, to: places.to, time: activeTime, access: startAccess, cursor: cursor)
             guard current == generation else { return }
             found = (found + page.itineraries).removingDuplicates()
             self.cursor = page.cursor

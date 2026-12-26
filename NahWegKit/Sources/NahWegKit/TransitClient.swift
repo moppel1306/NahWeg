@@ -74,12 +74,12 @@ public struct TransitClient: Sendable {
     /// Haltestellen-IDs ändern sich mit den Fahrplandaten. Kennt der Server eine
     /// gespeicherte ID nicht mehr, wird die Haltestelle einmal neu gesucht.
     public func journeys(
-        from: Location, to: Location, time: TravelTime, radius: StartRadius = .standard, cursor: String? = nil
+        from: Location, to: Location, time: TravelTime, access: StartAccess = StartAccess(), cursor: String? = nil
     ) async throws -> JourneyPage {
         do {
-            return try await fetchJourneys(from: from, to: to, time: time, radius: radius, cursor: cursor)
+            return try await fetchJourneys(from: from, to: to, time: time, access: access, cursor: cursor)
         } catch TransitError.server(status: 404) where cursor == nil && (from.isStop || to.isStop) {
-            return try await fetchJourneys(from: refreshed(from), to: refreshed(to), time: time, radius: radius, cursor: nil)
+            return try await fetchJourneys(from: refreshed(from), to: refreshed(to), time: time, access: access, cursor: nil)
         }
     }
 
@@ -96,7 +96,7 @@ public struct TransitClient: Sendable {
     }
 
     private func fetchJourneys(
-        from: Location, to: Location, time: TravelTime, radius: StartRadius, cursor: String?
+        from: Location, to: Location, time: TravelTime, access: StartAccess, cursor: String?
     ) async throws -> JourneyPage {
         let date: Date
         let arriveBy: Bool
@@ -111,7 +111,8 @@ public struct TransitClient: Sendable {
             ("time", ISO8601DateFormatter().string(from: date)),
             ("arriveBy", String(arriveBy)),
             ("transitModes", TicketRules.allowedModes.map(\.rawValue).joined(separator: ",")),
-            ("maxPreTransitTime", String(radius.maximumWalk(from: from))),
+            ("preTransitModes", access.mode.rawValue),
+            ("maxPreTransitTime", String(access.maximumDuration(from: from))),
             ("numItineraries", "8"),
             ("searchWindow", "7200"),
             ("detailedLegs", "false"),

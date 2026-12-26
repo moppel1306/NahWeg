@@ -146,8 +146,10 @@ private struct JourneyRow: View {
                 ? "Nur Fußweg"
                 : itinerary.transitLegs.map(\.shortLineName).joined(separator: " › "))
                 .font(.subheadline)
-            if let walk = itinerary.walkToFirstStop {
-                Label("\(walk.seconds.durationText) zu Fuß, ab \(walk.stop)", systemImage: "figure.walk")
+            if let way = itinerary.wayToFirstStop {
+                Label(
+                    "\(way.seconds.durationText) \(way.byBike ? "mit dem Rad" : "zu Fuß"), ab \(way.stop)",
+                    systemImage: way.byBike ? "bicycle" : "figure.walk")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -11,7 +11,7 @@ public enum TicketRules {
         .regionalRail, .suburban, .subway, .tram, .bus, .ferry, .funicular,
     ]
 
-    private static let accepted = Set(allowedModes + [.walk, .regionalFastRail])
+    private static let accepted = Set(allowedModes + [.walk, .bike, .regionalFastRail])
     private static let railModes: Set<Mode> = [.regionalRail, .regionalFastRail, .suburban]
     private static let longDistancePrefixes: Set<String> = [
         "ICE", "IC", "EC", "ECE", "EN", "NJ", "RJ", "RJX", "TGV", "FLX", "ES", "WB", "DRF",

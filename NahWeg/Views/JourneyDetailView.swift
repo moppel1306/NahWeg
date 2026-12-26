@@ -85,7 +85,7 @@ struct JourneyDetailView: View {
             }
 
             ForEach(Array(itinerary.legs.enumerated()), id: \.offset) { index, leg in
-                if leg.isWalk {
+                if leg.isOwnWay {
                     if leg.duration >= 60 {
                         WalkRow(walk: itinerary.walk(at: index), duration: leg.duration)
                     }
@@ -119,17 +119,17 @@ struct JourneyDetailView: View {
     }
 }
 
-/// Fußweg oder Umstieg. Ein Tipp auf einen Fußweg öffnet die Navigation in Apple Karten.
+/// Fußweg, Radweg oder Umstieg. Ein Tipp auf einen Weg öffnet die Navigation in Apple Karten.
 private struct WalkRow: View {
     let walk: Walk
     /// Sekunden
     let duration: Int?
 
     var body: some View {
-        if let target = walk.navigationTarget {
-            Link(destination: target.walkingDirectionsURL) {
+        if let url = walk.directionsURL {
+            Link(destination: url) {
                 HStack {
-                    label(systemImage: "figure.walk")
+                    label(systemImage: walk.isByBike ? "bicycle" : "figure.walk")
                     Spacer()
                     Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
                         .font(.title2)

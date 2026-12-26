@@ -53,14 +53,19 @@ struct SearchView: View {
                     if search.timeChoice != .now {
                         DatePicker(search.timeChoice.rawValue, selection: $search.date)
                     }
-                    Picker("Umkreis um den Start", selection: $search.startRadius) {
-                        ForEach(StartRadius.choices, id: \.self) { Text($0.label) }
+                    Picker("Zur Haltestelle", selection: $search.startAccess.byBike) {
+                        Label("Zu Fuß", systemImage: "figure.walk").tag(false)
+                        Label("Mit dem Rad", systemImage: "bicycle").tag(true)
+                    }
+                    Picker("Umkreis um den Start", selection: $search.startAccess.radius) {
+                        ForEach(search.startAccess.choices, id: \.self) { Text($0.label) }
                     }
                     Picker("Wartezeit je Umstieg bis", selection: $search.waitLimit) {
                         ForEach(WaitLimit.choices, id: \.self) { Text($0.label) }
                     }
                 } footer: {
-                    Text("Haltestellen im Umkreis werden einbezogen. Der Fußweg dorthin zählt zur Reisezeit.")
+                    Text("Haltestellen im Umkreis werden einbezogen. Der Weg dorthin zählt zur Reisezeit."
+                        + (search.startAccess.byBike ? " Das Rad bleibt an der Haltestelle." : ""))
                 }
 
                 Section {

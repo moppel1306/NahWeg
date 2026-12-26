@@ -22,7 +22,7 @@ public extension Itinerary {
         var arrival: Date?
         var walk = 0
         for leg in legs {
-            if leg.isWalk {
+            if leg.isOwnWay {
                 walk += leg.duration
             } else {
                 if let arrival {

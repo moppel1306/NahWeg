@@ -137,7 +137,7 @@ public extension Itinerary {
     /// Aufbruch: Abfahrt des ersten Zugs abzüglich des Fußwegs dorthin.
     var leaveTime: Date {
         guard let first = transitLegs.first else { return startTime }
-        let walk = legs.prefix { $0.isWalk }.reduce(0) { $0 + $1.duration }
+        let walk = legs.prefix { $0.isOwnWay }.reduce(0) { $0 + $1.duration }
         return first.startTime.addingTimeInterval(-Double(walk))
     }
 }

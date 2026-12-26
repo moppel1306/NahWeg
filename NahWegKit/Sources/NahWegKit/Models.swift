@@ -7,6 +7,7 @@ public struct Mode: RawRepresentable, Codable, Hashable, Sendable {
     public init(rawValue: String) { self.rawValue = rawValue }
 
     public static let walk = Mode(rawValue: "WALK")
+    public static let bike = Mode(rawValue: "BIKE")
     public static let regionalRail = Mode(rawValue: "REGIONAL_RAIL")
     public static let regionalFastRail = Mode(rawValue: "REGIONAL_FAST_RAIL")
     public static let suburban = Mode(rawValue: "SUBURBAN")
@@ -115,7 +116,8 @@ public struct Leg: Codable, Hashable, Sendable {
     public let intermediateStops: [Place]?
     let alerts: [ServiceAlert]?
 
-    public var isWalk: Bool { mode == .walk }
+    /// Zu Fuß oder mit dem Rad, also ohne Bus und Bahn
+    public var isOwnWay: Bool { mode == .walk || mode == .bike }
 
     public var lineName: String {
         [displayName, routeShortName, tripShortName]
@@ -163,7 +165,7 @@ public struct Itinerary: Codable, Hashable, Identifiable, Sendable {
             .joined(separator: "|")
     }
 
-    public var transitLegs: [Leg] { legs.filter { !$0.isWalk } }
+    public var transitLegs: [Leg] { legs.filter { !$0.isOwnWay } }
     public var isWalkOnly: Bool { transitLegs.isEmpty }
 }
 
