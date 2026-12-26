@@ -89,8 +89,7 @@ public struct Place: Decodable, Hashable, Sendable {
     public let arrival: Date?
     public let departure: Date?
     public let cancelled: Bool?
-
-    public var displayTrack: String? { track ?? scheduledTrack }
+    let alerts: [ServiceAlert]?
 }
 
 public struct Leg: Decodable, Hashable, Sendable {
@@ -111,6 +110,7 @@ public struct Leg: Decodable, Hashable, Sendable {
     public let tripShortName: String?
     public let agencyName: String?
     public let intermediateStops: [Place]?
+    let alerts: [ServiceAlert]?
 
     public var isWalk: Bool { mode == .walk }
 
@@ -145,11 +145,18 @@ public struct Itinerary: Decodable, Hashable, Identifiable, Sendable {
     public let endTime: Date
     public let transfers: Int
     public let legs: [Leg]
+    /// Kennung der Schnittstelle, um genau diese Verbindung zu aktualisieren
+    let reference: String?
 
-    /// Aus dem Inhalt gebildet: die ID der Schnittstelle gilt als experimentell.
+    enum CodingKeys: String, CodingKey {
+        case duration, startTime, endTime, transfers, legs, reference = "id"
+    }
+
+    /// Aus den Planzeiten gebildet, damit sie bei Verspätungen gleich bleibt.
     public var id: String {
-        let lines = legs.filter { !$0.isWalk }.map { "\($0.lineName)@\($0.scheduledStartTime.timeIntervalSince1970)" }
-        return ([String(startTime.timeIntervalSince1970), String(endTime.timeIntervalSince1970)] + lines)
+        if isWalkOnly { return "\(startTime.timeIntervalSince1970)|\(endTime.timeIntervalSince1970)" }
+        return transitLegs
+            .map { "\($0.lineName)@\($0.scheduledStartTime.timeIntervalSince1970),\($0.from.name),\($0.to.name)" }
             .joined(separator: "|")
     }
 

@@ -1,17 +1,62 @@
 import NahWegKit
 import SwiftUI
 
+/// Einzelne Verbindung. Aktualisiert sich jede Minute, solange sie sichtbar ist.
 struct JourneyDetailView: View {
-    let itinerary: Itinerary
+    @State private var itinerary: Itinerary
+    @State private var updatedAt: Date?
+    @State private var updateFailed = false
+
+    @Environment(JourneySearch.self) private var search
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(itinerary: Itinerary) {
+        _itinerary = State(initialValue: itinerary)
+    }
 
     var body: some View {
         let hints = TicketRules.hints(for: itinerary)
+        let problems = itinerary.problems
 
         List {
+            if !problems.isEmpty {
+                Section {
+                    ForEach(problems, id: \.self) { problem in
+                        Label(problem.text, systemImage: problem.isSevere ? "xmark.octagon.fill" : "clock.badge.exclamationmark")
+                            .foregroundStyle(problem.isSevere ? .red : .orange)
+                    }
+                    if problems.contains(where: \.isSevere) {
+                        Button("Neue Verbindung suchen", systemImage: "magnifyingglass") {
+                            dismiss()
+                            Task { await search.search() }
+                        }
+                    }
+                }
+            }
+
             Section {
                 LabeledContent("Reisezeit", value: itinerary.duration.durationText)
                 if !itinerary.isWalkOnly {
                     LabeledContent("Umstiege", value: String(itinerary.transfers))
+                }
+            } footer: {
+                if updateFailed {
+                    Text("Aktualisierung fehlgeschlagen. Die Zeiten können veraltet sein.")
+                } else if let updatedAt {
+                    Text("Aktualisiert um \(updatedAt.clock)")
+                }
+            }
+
+            if !itinerary.alerts.isEmpty {
+                Section("Meldungen") {
+                    ForEach(itinerary.alerts, id: \.self) { alert in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(alert.title).bold()
+                            if let details = alert.details { Text(details) }
+                        }
+                        .font(.subheadline)
+                    }
                 }
             }
 
@@ -40,6 +85,25 @@ struct JourneyDetailView: View {
         }
         .navigationTitle(itinerary.startTime.formatted(date: .abbreviated, time: .omitted))
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await update() }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled, itinerary.isWorthRefreshing() {
+                await update()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+    private func update() async {
+        do {
+            itinerary = try await search.client.refresh(itinerary)
+            updatedAt = .now
+            updateFailed = false
+        } catch {
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            updateFailed = true
+        }
     }
 }
 
@@ -114,7 +178,7 @@ private struct TransitLegSection: View {
             }
             .textCase(nil)
         } footer: {
-            if !leg.realTime { Text("Planzeiten, keine Echtzeitdaten") }
+            if !leg.realTime { Text("Planzeiten, noch keine Echtzeitdaten") }
         }
     }
 
@@ -123,19 +187,31 @@ private struct TransitLegSection: View {
             Text(time.clock)
                 .monospacedDigit()
                 .bold()
-            if delay != 0 {
-                Text(delay > 0 ? "+\(delay)" : "\(delay)")
+            if leg.realTime {
+                Text(delay >= 0 ? "+\(delay)" : "\(delay)")
                     .monospacedDigit()
                     .foregroundStyle(delay > 0 ? .red : .green)
-                    .accessibilityLabel(delay > 0 ? "\(delay) Minuten später" : "\(-delay) Minuten früher")
+                    .accessibilityLabel(delayDescription(delay))
             }
             Text(place.name)
+                .strikethrough(leg.cancelled == true || place.cancelled == true)
             Spacer()
-            if let track = place.displayTrack, !track.isEmpty {
-                Text("Gl. \(track)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            if let track = place.displayTrack {
+                VStack(alignment: .trailing) {
+                    Text("Gl. \(track)")
+                        .foregroundStyle(place.formerTrack == nil ? Color.secondary : Color.red)
+                    if let former = place.formerTrack {
+                        Text("statt \(former)")
+                            .foregroundStyle(Color.secondary)
+                    }
+                }
+                .font(.caption)
             }
         }
+    }
+
+    private func delayDescription(_ delay: Int) -> String {
+        if delay == 0 { return "pünktlich" }
+        return delay > 0 ? "\(delay) Minuten später" : "\(-delay) Minuten früher"
     }
 }

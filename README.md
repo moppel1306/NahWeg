@@ -11,7 +11,8 @@ iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit 
 - Suche ab jetzt, nach Abfahrt oder nach Ankunft
 - Nur Nah- und Regionalverkehr: RE, RB, S-Bahn, U-Bahn, Tram, Bus, Fähre
 - Sortierung nach Reisezeit, Ankunft (bzw. Abfahrt) oder Umstiegen
-- Details mit Gleisen, Zwischenhalten und Verspätungen, soweit Echtzeitdaten vorliegen
+- Details mit Gleisen und Zwischenhalten
+- Echtzeit, soweit verfügbar: Verspätungen, Ausfälle, Gleiswechsel, gefährdete Anschlüsse und Störungsmeldungen, in den Details jede Minute aktualisiert
 - Fußweg-Navigation zu Haltestellen und zum Ziel in Apple Karten
 - Hinweis „Ticket prüfen“ bei Fahrten über die Grenze, Fähren, Standseilbahnen und unbekannten Zuggattungen
 

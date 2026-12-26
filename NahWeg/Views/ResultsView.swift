@@ -127,6 +127,14 @@ private struct JourneyRow: View {
                 if !itinerary.isWalkOnly {
                     Text(itinerary.transfers.transferText)
                 }
+                if let delay = itinerary.departureDelay {
+                    Text(delay > 0 ? "Abfahrt +\(delay)" : "Abfahrt pünktlich")
+                        .foregroundStyle(delay > 0 ? .red : .green)
+                }
+                if let delay = itinerary.arrivalDelay, delay > 0 {
+                    Text("Ankunft +\(delay)")
+                        .foregroundStyle(.red)
+                }
                 if !Calendar.current.isDateInToday(itinerary.startTime) {
                     Text(itinerary.startTime.formatted(.dateTime.weekday().day().month()))
                 }

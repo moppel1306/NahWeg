@@ -209,6 +209,68 @@ final class NahWegKitTests: XCTestCase {
             "https://maps.apple.com/?daddr=53.553,10.006&dirflg=w")
     }
 
+    // MARK: Echtzeit
+
+    private func live(
+        _ name: String, _ planned: (String, String), _ actual: (String, String), realTime: Bool = true, extra: String = ""
+    ) -> String {
+        func t(_ s: String) -> String { "\"2026-12-27T\(s):00Z\"" }
+        return """
+        {"mode":"REGIONAL_RAIL","displayName":"\(name)","duration":600,"realTime":\(realTime),
+         "scheduledStartTime":\(t(planned.0)),"scheduledEndTime":\(t(planned.1)),
+         "startTime":\(t(actual.0)),"endTime":\(t(actual.1)),\(extra)
+         "from":{"name":"Umstieg","lat":50,"lon":10,"scheduledTrack":"Gl.12","track":"16"},
+         "to":{"name":"Z","lat":50,"lon":10,"scheduledTrack":"Gl2","track":"Gl2"}}
+        """
+    }
+
+    private var transferWalk: String {
+        live("", ("08:10", "08:15"), ("08:10", "08:15"), realTime: false)
+            .replacingOccurrences(of: "REGIONAL_RAIL", with: "WALK")
+            .replacingOccurrences(of: #""duration":600"#, with: #""duration":300"#)
+    }
+
+    private func journey(_ legs: [String]) async throws -> Itinerary {
+        try await client(itinerary(legs)).refresh(search(plan([itinerary([leg("BUS", "1")])])).itineraries[0])
+    }
+
+    func testConnections() async throws {
+        let onTime = live("RE2 (5)", ("08:20", "09:00"), ("08:20", "09:00"))
+        func problems(arrival: String, realTime: Bool = true) async throws -> [JourneyProblem] {
+            try await journey([
+                live("RE1", ("08:00", "08:10"), ("08:00", arrival), realTime: realTime), transferWalk, onTime,
+            ]).problems
+        }
+        let punctual = try await problems(arrival: "08:12")
+        let tight = try await problems(arrival: "08:17")
+        let missed = try await problems(arrival: "08:21")
+        XCTAssertEqual(punctual, [])
+        XCTAssertEqual(tight, [.tightConnection(line: "RE2", station: "Umstieg", minutes: 3)])
+        XCTAssertEqual(missed, [.missedConnection(line: "RE2", station: "Umstieg")])
+    }
+
+    func testCancellationAlertsAndTracks() async throws {
+        let extra = #""cancelled":true,"alerts":[{"headerText":"Bauarbeiten","descriptionText":"Bis März"},{"headerText":"Bauarbeiten","descriptionText":"Bis März"}],"#
+        let result = try await journey([live("RE1", ("08:00", "08:10"), ("08:03", "08:14"), extra: extra)])
+        XCTAssertEqual(result.problems, [.cancelled(line: "RE1")])
+        XCTAssertEqual(result.alerts.map(\.title), ["Bauarbeiten"])
+        XCTAssertEqual(result.departureDelay, 3)
+        XCTAssertEqual(result.arrivalDelay, 4)
+        XCTAssertEqual(result.legs[0].from.displayTrack, "16")
+        XCTAssertEqual(result.legs[0].from.formerTrack, "12")
+        XCTAssertEqual(result.legs[0].to.displayTrack, "2")
+        XCTAssertNil(result.legs[0].to.formerTrack)
+    }
+
+    func testRefreshWindowAndStableIdentity() async throws {
+        let planned = try await journey([live("RE1", ("08:00", "08:10"), ("08:00", "08:10"))])
+        let late = try await journey([live("RE1", ("08:00", "08:10"), ("08:09", "08:20"))])
+        XCTAssertEqual(planned.id, late.id)
+        XCTAssertTrue(planned.isWorthRefreshing(at: date("2026-12-27T07:00:00Z")))
+        XCTAssertFalse(planned.isWorthRefreshing(at: date("2026-12-27T03:00:00Z")))
+        XCTAssertFalse(planned.isWorthRefreshing(at: date("2026-12-27T10:00:00Z")))
+    }
+
     // MARK: Karte
 
     func testNearbyPlaces() async throws {
