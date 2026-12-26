@@ -10,6 +10,7 @@ iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit 
 - Nur Nah- und Regionalverkehr: RE, RB, S-Bahn, U-Bahn, Tram, Bus, Fähre
 - Sortierung nach Reisezeit, Ankunft (bzw. Abfahrt) oder Umstiegen
 - Details mit Gleisen, Zwischenhalten und Verspätungen, soweit Echtzeitdaten vorliegen
+- Fußweg-Navigation zu Haltestellen und zum Ziel in Apple Karten
 - Hinweis „Ticket prüfen“ bei Fahrten über die Grenze, Fähren, Standseilbahnen und unbekannten Zuggattungen
 
 ## Auf dem iPhone installieren

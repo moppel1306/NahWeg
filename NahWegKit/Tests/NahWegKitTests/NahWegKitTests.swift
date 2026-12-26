@@ -180,6 +180,35 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertEqual(Location.coordinate(lat: 53.5530678, lon: 10.0067321).queryValue, "53.5531,10.0067")
     }
 
+    func testWalks() async throws {
+        func walk(_ from: String, _ to: String, meters: Double) -> String {
+            let time = #""startTime":"2026-12-27T08:00:00Z","endTime":"2026-12-27T08:05:00Z","scheduledStartTime":"2026-12-27T08:00:00Z","scheduledEndTime":"2026-12-27T08:05:00Z""#
+            return """
+            {"mode":"WALK","duration":300,\(time),"realTime":false,
+             "from":{"name":"\(from)","lat":50,"lon":10},"to":{"name":"\(to)","lat":\(50 + meters / 111_200),"lon":10}}
+            """
+        }
+        let bus = leg("BUS", "1")
+        let page = try await search(plan([
+            itinerary([
+                walk("START", "Rathaus", meters: 30), bus,
+                walk("Dessau Hbf", "Dessau Hbf", meters: 0), bus,
+                walk("München Hbf", "Hauptbahnhof (Tram)", meters: 320), bus,
+                walk("Marienplatz", "END", meters: 60),
+            ]),
+            itinerary([bus]),
+        ]))
+        let journey = page.itineraries[0]
+        XCTAssertEqual([0, 2, 4, 6].map { journey.walk(at: $0).title }, [
+            "Zu Fuß zu Rathaus", "Umstieg in Dessau Hbf", "Zu Fuß zu Hauptbahnhof (Tram)", "Zu Fuß zum Ziel",
+        ])
+        XCTAssertEqual([0, 2, 4, 6].map { journey.walk(at: $0).navigationTarget != nil }, [true, false, true, true])
+        XCTAssertNil(journey.firstStopWithoutWalk)
+        XCTAssertEqual(
+            page.itineraries[1].firstStopWithoutWalk?.walkingDirectionsURL.absoluteString,
+            "https://maps.apple.com/?daddr=53.553,10.006&dirflg=w")
+    }
+
     func testErrors() async throws {
         for (body, status, expected) in [
             ("", 429, TransitError.rateLimited), ("", 500, .server(status: 500)), ("<html>", 200, .unreadableResponse),

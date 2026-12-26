@@ -24,11 +24,14 @@ struct JourneyDetailView: View {
                 }
             }
 
-            ForEach(Array(itinerary.legs.enumerated()), id: \.offset) { _, leg in
+            if let stop = itinerary.firstStopWithoutWalk {
+                WalkRow(walk: .toStop(stop), duration: nil)
+            }
+
+            ForEach(Array(itinerary.legs.enumerated()), id: \.offset) { index, leg in
                 if leg.isWalk {
                     if leg.duration >= 60 {
-                        Label("\(leg.duration.durationText) Fußweg", systemImage: "figure.walk")
-                            .foregroundStyle(.secondary)
+                        WalkRow(walk: itinerary.walk(at: index), duration: leg.duration)
                     }
                 } else {
                     TransitLegSection(leg: leg)
@@ -37,6 +40,47 @@ struct JourneyDetailView: View {
         }
         .navigationTitle(itinerary.startTime.formatted(date: .abbreviated, time: .omitted))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Fußweg oder Umstieg. Ein Tipp auf einen Fußweg öffnet die Navigation in Apple Karten.
+private struct WalkRow: View {
+    let walk: Walk
+    /// Sekunden
+    let duration: Int?
+
+    var body: some View {
+        if let target = walk.navigationTarget {
+            Link(destination: target.walkingDirectionsURL) {
+                HStack {
+                    label(systemImage: "figure.walk")
+                    Spacer()
+                    Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                }
+            }
+            .accessibilityHint("Öffnet die Navigation in Apple Karten")
+        } else {
+            label(systemImage: "arrow.left.arrow.right")
+        }
+    }
+
+    private func label(systemImage: String) -> some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text(walk.title)
+                    .foregroundStyle(Color.primary)
+                if let duration {
+                    Text(duration.durationText)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
+                }
+            }
+        } icon: {
+            Image(systemName: systemImage)
+                .foregroundStyle(Color.secondary)
+        }
     }
 }
 
