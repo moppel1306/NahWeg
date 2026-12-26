@@ -135,7 +135,7 @@ public struct TransitClient: Sendable {
         )
     }
 
-    private func get<T: Decodable>(_ path: String, _ query: [(String, String)]) async throws -> T {
+    func get<T: Decodable>(_ path: String, _ query: [(String, String)]) async throws -> T {
         var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         components.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) }
         // URLComponents lässt "+" stehen, Server lesen es als Leerzeichen.

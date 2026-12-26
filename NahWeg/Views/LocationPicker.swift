@@ -5,6 +5,8 @@ import SwiftUI
 struct LocationPicker: View {
     let title: String
     let offersCurrentPosition: Bool
+    /// Bisherige Auswahl, dort öffnet sich die Karte.
+    let current: Endpoint?
     let onSelect: (Endpoint) -> Void
 
     @Environment(JourneySearch.self) private var search
@@ -23,6 +25,13 @@ struct LocationPicker: View {
                 if offersCurrentPosition, term.isEmpty {
                     Button("Aktueller Standort", systemImage: "location.fill") {
                         select(.currentPosition)
+                    }
+                }
+                if term.isEmpty {
+                    NavigationLink {
+                        MapPicker(title: title, start: current) { select(.place($0)) }
+                    } label: {
+                        Label("Auf der Karte wählen", systemImage: "map")
                     }
                 }
                 ForEach(results) { location in

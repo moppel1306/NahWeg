@@ -67,7 +67,11 @@ struct SearchView: View {
             }
             .navigationDestination(isPresented: $showsResults) { ResultsView() }
             .sheet(item: $editing) { field in
-                LocationPicker(title: field.rawValue, offersCurrentPosition: field == .from) { endpoint in
+                LocationPicker(
+                    title: field.rawValue,
+                    offersCurrentPosition: field == .from,
+                    current: field == .from ? search.from : search.to
+                ) { endpoint in
                     if field == .from { search.from = endpoint } else { search.to = endpoint }
                 }
             }

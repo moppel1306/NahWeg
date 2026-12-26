@@ -39,9 +39,11 @@ public struct Location: Codable, Hashable, Identifiable, Sendable {
     public let houseNumber: String?
     public let country: String?
     public let areas: [Area]?
+    /// Nur bei Haltestellen: was dort fährt
+    var modes: [Mode]?
 
     enum CodingKeys: String, CodingKey {
-        case type, placeID = "id", name, lat, lon, street, houseNumber, country, areas
+        case type, placeID = "id", name, lat, lon, street, houseNumber, country, areas, modes
     }
 
     /// Punkt ohne Namen, etwa der aktuelle Standort. Auf rund zehn Meter

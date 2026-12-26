@@ -209,6 +209,32 @@ final class NahWegKitTests: XCTestCase {
             "https://maps.apple.com/?daddr=53.553,10.006&dirflg=w")
     }
 
+    // MARK: Karte
+
+    func testNearbyPlaces() async throws {
+        func stop(_ name: String, lat: Double, _ modes: String) -> String {
+            #"{"type":"STOP","id":"\#(name)\#(lat)","name":"\#(name)","lat":\#(lat),"lon":10,"modes":[\#(modes)]}"#
+        }
+        let stops = "[" + [
+            stop("Weiter weg", lat: 50.003, #""TRAM""#), stop("Nah", lat: 50.001, #""BUS""#),
+            stop("Nah", lat: 50.0011, #""BUS""#), stop("Mitfahrbank", lat: 50, #""RIDE_SHARING""#),
+            stop("Zu weit", lat: 50.1, #""BUS""#),
+        ].joined(separator: ",") + "]"
+        let address = #"[{"type":"ADDRESS","id":"","name":"Weg","street":"Weg","houseNumber":"7","lat":50.0005,"lon":10}]"#
+        let api = TransitClient(userAgent: "t") { request in
+            (Data((request.url!.absoluteString.contains("type=STOP") ? stops : address).utf8), 200)
+        }
+
+        let near = try await api.nearbyPlaces(lat: 50, lon: 10)
+        XCTAssertEqual(near.stops.map(\.location.title), ["Nah", "Weiter weg"])
+        XCTAssertEqual(near.stops[0].meters, 111)
+        XCTAssertEqual(near.point.title, "Weg 7")
+        XCTAssertEqual(near.point.queryValue, "50.0,10.0") // der Punkt selbst, nicht die Adresse
+
+        let remote = try await api.nearbyPlaces(lat: 50.01, lon: 10)
+        XCTAssertEqual(remote.point.title, "Punkt auf der Karte")
+    }
+
     // MARK: Lieblingsstrecken
 
     private func stop(_ id: String, _ name: String, lat: Double = 53.5) -> String {
