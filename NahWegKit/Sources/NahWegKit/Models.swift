@@ -44,6 +44,15 @@ public struct Location: Decodable, Hashable, Identifiable, Sendable {
         case type, placeID = "id", name, lat, lon, street, houseNumber, country, areas
     }
 
+    /// Punkt ohne Namen, etwa der aktuelle Standort. Auf rund zehn Meter
+    /// gerundet: genauer muss der Fahrplandienst ihn nicht kennen.
+    public static func coordinate(lat: Double, lon: Double) -> Location {
+        func rounded(_ value: Double) -> Double { (value * 10_000).rounded() / 10_000 }
+        return Location(
+            type: "COORDINATE", placeID: "", name: "", lat: rounded(lat), lon: rounded(lon),
+            street: nil, houseNumber: nil, country: nil, areas: nil)
+    }
+
     public var id: String { "\(type)|\(placeID)|\(lat),\(lon)" }
 
     public var isStop: Bool { type == "STOP" }

@@ -63,15 +63,15 @@ struct SearchView: View {
             }
             .navigationDestination(isPresented: $showsResults) { ResultsView() }
             .sheet(item: $editing) { field in
-                LocationPicker(title: field.rawValue) { location in
-                    if field == .from { search.from = location } else { search.to = location }
+                LocationPicker(title: field.rawValue, offersCurrentPosition: field == .from) { endpoint in
+                    if field == .from { search.from = endpoint } else { search.to = endpoint }
                 }
             }
             .sheet(isPresented: $showsInfo) { InfoView() }
         }
     }
 
-    private func placeButton(_ field: Field, place: Location?) -> some View {
+    private func placeButton(_ field: Field, place: JourneySearch.Endpoint?) -> some View {
         Button {
             editing = field
         } label: {

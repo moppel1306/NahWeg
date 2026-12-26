@@ -176,6 +176,10 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertTrue(second.itineraries.isEmpty)
     }
 
+    func testCoordinateIsRounded() {
+        XCTAssertEqual(Location.coordinate(lat: 53.5530678, lon: 10.0067321).queryValue, "53.5531,10.0067")
+    }
+
     func testErrors() async throws {
         for (body, status, expected) in [
             ("", 429, TransitError.rateLimited), ("", 500, .server(status: 500)), ("<html>", 200, .unreadableResponse),

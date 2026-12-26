@@ -10,12 +10,26 @@ final class JourneySearch {
         case now = "Jetzt", departure = "Abfahrt", arrival = "Ankunft"
     }
 
-    enum Phase: Equatable {
-        case loading, loaded, failed(String)
+    enum Endpoint: Hashable {
+        case place(Location)
+        /// Wird erst bei der Suche bestimmt, damit er dann aktuell ist.
+        case currentPosition
+
+        var title: String {
+            switch self {
+            case .place(let location): location.title
+            case .currentPosition: "Aktueller Standort"
+            }
+        }
     }
 
-    var from: Location?
-    var to: Location?
+    enum Phase: Equatable {
+        case locating, loading, loaded
+        case failed(String, fixInSettings: Bool)
+    }
+
+    var from: Endpoint?
+    var to: Endpoint?
     var timeChoice = TimeChoice.now
     var date = Date.now
     var sort = JourneySort.fastest
@@ -25,6 +39,8 @@ final class JourneySearch {
     private(set) var loadMoreError: String?
     private var found: [Itinerary] = []
     private var cursor: String?
+    /// Start und Ziel der laufenden Suche, auch für weitere Seiten
+    private var activePlaces: (from: Location, to: Location)?
     private var activeTime = TravelTime.departure(.now)
     /// Verhindert, dass eine überholte Antwort neuere Ergebnisse überschreibt.
     private var generation = 0
@@ -42,18 +58,20 @@ final class JourneySearch {
         guard let from, let to else { return }
         generation += 1
         let current = generation
-        phase = .loading
+        phase = from == .currentPosition || to == .currentPosition ? .locating : .loading
         found = []
         cursor = nil
         loadMoreError = nil
-        activeTime = switch timeChoice {
-        case .now: .departure(.now)
-        case .departure: .departure(date)
-        case .arrival: .arrival(date)
-        }
+        activePlaces = nil
 
         do {
-            let page = try await client.journeys(from: from, to: to, time: activeTime)
+            let places = (from: try await locate(from), to: try await locate(to))
+            guard current == generation else { return }
+            activePlaces = places
+            activeTime = chosenTime()
+            phase = .loading
+
+            let page = try await client.journeys(from: places.from, to: places.to, time: activeTime)
             guard current == generation else { return }
             found = page.itineraries
             cursor = page.cursor
@@ -62,18 +80,35 @@ final class JourneySearch {
             return
         } catch {
             guard current == generation else { return }
-            phase = .failed(error.localizedDescription)
+            let fixInSettings = (error as? PositionError)?.isFixedInSettings ?? false
+            phase = .failed(error.localizedDescription, fixInSettings: fixInSettings)
+        }
+    }
+
+    private func locate(_ endpoint: Endpoint) async throws -> Location {
+        switch endpoint {
+        case .place(let location): location
+        case .currentPosition: try await CurrentPosition.locate()
+        }
+    }
+
+    private func chosenTime() -> TravelTime {
+        switch timeChoice {
+        case .now: .departure(.now)
+        case .departure: .departure(date)
+        case .arrival: .arrival(date)
         }
     }
 
     func loadMore() async {
-        guard let from, let to, let cursor, !isLoadingMore else { return }
+        guard let places = activePlaces, let cursor, !isLoadingMore else { return }
         let current = generation
         isLoadingMore = true
         loadMoreError = nil
         defer { isLoadingMore = false }
         do {
-            let page = try await client.journeys(from: from, to: to, time: activeTime, cursor: cursor)
+            let page = try await client.journeys(
+                from: places.from, to: places.to, time: activeTime, cursor: cursor)
             guard current == generation else { return }
             found = (found + page.itineraries).removingDuplicates()
             self.cursor = page.cursor

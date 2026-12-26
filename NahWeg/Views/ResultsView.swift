@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ResultsView: View {
     @Environment(JourneySearch.self) private var search
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         @Bindable var search = search
@@ -44,14 +45,19 @@ struct ResultsView: View {
         }
         .overlay {
             switch search.phase {
+            case .locating:
+                ProgressView("Bestimme Standort …")
             case .loading:
                 ProgressView("Suche Verbindungen …")
-            case .failed(let message):
+            case .failed(let message, let fixInSettings):
                 ContentUnavailableView {
                     Label("Suche fehlgeschlagen", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(message)
                 } actions: {
+                    if fixInSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+                        Button("Einstellungen öffnen") { openURL(url) }
+                    }
                     Button("Erneut versuchen") { Task { await search.search() } }
                 }
             case .loaded where search.results.isEmpty:

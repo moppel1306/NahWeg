@@ -17,7 +17,7 @@ struct InfoView: View {
                     Link("Transitous unterstützen", destination: URL(string: "https://transitous.org/donate/")!)
                 }
                 Section("Datenschutz") {
-                    Text("Suchbegriffe, Start, Ziel und Zeit gehen zur Berechnung an Transitous. NahWeg selbst speichert nichts und enthält weder Werbung noch Tracking.")
+                    Text("Suchbegriffe, Start, Ziel und Zeit gehen zur Berechnung an Transitous. Deinen Standort fragt NahWeg nur ab, wenn du ihn als Start oder Ziel verwendest, und sendet ihn auf etwa zehn Meter gerundet. NahWeg selbst speichert nichts und enthält weder Werbung noch Tracking.")
                     Link("Datenschutz bei Transitous", destination: URL(string: "https://transitous.org/privacy/")!)
                 }
                 Section {

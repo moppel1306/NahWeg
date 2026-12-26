@@ -5,6 +5,7 @@ iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit 
 ## Funktionen (Version 0.1)
 
 - Start und Ziel als Haltestelle, Adresse oder Ort
+- Aktueller Standort als Startort
 - Suche ab jetzt, nach Abfahrt oder nach Ankunft
 - Nur Nah- und Regionalverkehr: RE, RB, S-Bahn, U-Bahn, Tram, Bus, Fähre
 - Sortierung nach Reisezeit, Ankunft (bzw. Abfahrt) oder Umstiegen
@@ -46,6 +47,6 @@ Die Daten kommen von [Transitous](https://transitous.org). Die [Nutzungsregeln](
 
 - [ ] Repository öffentlich stellen
 - [ ] Erwartete Nutzung mit Transitous abstimmen
-- [ ] Datenschutzerklärung veröffentlichen und die Angaben in App Store Connect ausfüllen
+- [ ] Datenschutzerklärung veröffentlichen und die Angaben in App Store Connect ausfüllen (auch den Standort, der an Transitous geht)
 
 Lizenz: [MIT](LICENSE). Grenzverlauf: Natural Earth (gemeinfrei).

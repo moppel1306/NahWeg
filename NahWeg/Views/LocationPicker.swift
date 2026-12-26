@@ -4,7 +4,8 @@ import SwiftUI
 /// Sucht Haltestellen, Adressen und Orte während der Eingabe.
 struct LocationPicker: View {
     let title: String
-    let onSelect: (Location) -> Void
+    let offersCurrentPosition: Bool
+    let onSelect: (JourneySearch.Endpoint) -> Void
 
     @Environment(JourneySearch.self) private var search
     @Environment(\.dismiss) private var dismiss
@@ -18,26 +19,20 @@ struct LocationPicker: View {
 
     var body: some View {
         NavigationStack {
-            List(results) { location in
-                Button {
-                    onSelect(location)
-                    dismiss()
-                } label: {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text(location.title)
-                                .foregroundStyle(.primary)
-                            if let subtitle = location.subtitle {
-                                Text(subtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    } icon: {
-                        Image(systemName: location.isStop ? "tram.fill" : "mappin.and.ellipse")
+            List {
+                if offersCurrentPosition, term.isEmpty {
+                    Button("Aktueller Standort", systemImage: "location.fill") {
+                        select(.currentPosition)
                     }
                 }
-                .tint(.primary)
+                ForEach(results) { location in
+                    Button {
+                        select(.place(location))
+                    } label: {
+                        row(for: location)
+                    }
+                    .tint(.primary)
+                }
             }
             .overlay {
                 if let errorMessage {
@@ -59,6 +54,27 @@ struct LocationPicker: View {
                 placement: .navigationBarDrawer(displayMode: .always), prompt: "Haltestelle oder Adresse")
             .autocorrectionDisabled()
             .task(id: term) { await update() }
+        }
+    }
+
+    private func select(_ endpoint: JourneySearch.Endpoint) {
+        onSelect(endpoint)
+        dismiss()
+    }
+
+    private func row(for location: Location) -> some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text(location.title)
+                    .foregroundStyle(.primary)
+                if let subtitle = location.subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } icon: {
+            Image(systemName: location.isStop ? "tram.fill" : "mappin.and.ellipse")
         }
     }
 
