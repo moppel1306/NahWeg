@@ -33,6 +33,7 @@ final class JourneySearch {
     private var generation = 0
 
     let favorites = FavoriteRoutes()
+    let frequentPlaces = FrequentPlaces()
     let client = TransitClient(userAgent: AppConfig.userAgent)
 
     var canSearch: Bool { from != nil && to != nil && from != to }
@@ -80,6 +81,8 @@ final class JourneySearch {
         if to == .place(old.to) { to = .place(new.to) }
         favorites.replace(old.from, with: new.from)
         favorites.replace(old.to, with: new.to)
+        frequentPlaces.replace(old.from, with: new.from)
+        frequentPlaces.replace(old.to, with: new.to)
     }
 
     private func locate(_ endpoint: Endpoint) async throws -> Location {

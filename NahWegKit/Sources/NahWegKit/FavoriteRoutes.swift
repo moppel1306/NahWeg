@@ -12,16 +12,13 @@ public struct FavoriteRoute: Codable, Hashable, Identifiable, Sendable {
 @Observable
 public final class FavoriteRoutes {
     public private(set) var routes: [FavoriteRoute]
-    private let file: URL
+    private let file: LocalFile<[FavoriteRoute]>
 
-    public nonisolated static var defaultFile: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Lieblingsstrecken.json")
-    }
+    public nonisolated static var defaultFile: URL { LocalFile<Int>.defaultURL("Lieblingsstrecken.json") }
 
     public init(file: URL = FavoriteRoutes.defaultFile) {
-        self.file = file
-        routes = (try? JSONDecoder().decode([FavoriteRoute].self, from: Data(contentsOf: file))) ?? []
+        self.file = LocalFile(url: file)
+        routes = self.file.load() ?? []
     }
 
     public func contains(from: Endpoint, to: Endpoint) -> Bool {
@@ -60,13 +57,5 @@ public final class FavoriteRoutes {
         save()
     }
 
-    private func save() {
-        do {
-            try FileManager.default.createDirectory(
-                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(routes).write(to: file, options: .atomic)
-        } catch {
-            print("Lieblingsstrecken konnten nicht gespeichert werden: \(error)")
-        }
-    }
+    private func save() { file.save(routes) }
 }

@@ -33,6 +33,7 @@ struct LocationPicker: View {
                     } label: {
                         Label("Auf der Karte wählen", systemImage: "map")
                     }
+                    frequentSection
                 }
                 ForEach(results) { location in
                     Button {
@@ -66,7 +67,30 @@ struct LocationPicker: View {
         }
     }
 
+    @ViewBuilder
+    private var frequentSection: some View {
+        let places = search.frequentPlaces.top(8)
+        if !places.isEmpty {
+            Section("Häufig gewählt") {
+                ForEach(places) { location in
+                    Button {
+                        select(.place(location))
+                    } label: {
+                        row(for: location)
+                    }
+                    .tint(.primary)
+                    .swipeActions {
+                        Button("Löschen", systemImage: "trash", role: .destructive) {
+                            search.frequentPlaces.remove(location)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private func select(_ endpoint: Endpoint) {
+        if case .place(let location) = endpoint { search.frequentPlaces.record(location) }
         onSelect(endpoint)
         dismiss()
     }

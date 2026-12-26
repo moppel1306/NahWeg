@@ -363,6 +363,37 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertEqual(FavoriteRoutes(file: file).routes.count, 1)
     }
 
+    @MainActor
+    func testFrequentPlaces() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID())/o.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let start = date("2026-12-01T08:00:00Z")
+        func day(_ n: Double) -> Date { start.addingTimeInterval(n * 86_400) }
+        let a = try decodeStop("1", "A"), b = try decodeStop("2", "B")
+
+        let places = FrequentPlaces(file: file)
+        for n in 0..<4 { places.record(a, at: day(Double(n))) }
+        places.record(b, at: day(4))
+        places.record(.mapPoint(lat: 50, lon: 10), at: day(4))
+        XCTAssertEqual(places.top(8, at: day(4)).map(\.title), ["A", "B"])
+        XCTAssertEqual(places.top(1, at: day(4)).map(\.title), ["A"])
+
+        // Wer umzieht, sieht nach einer Weile die neuen Orte zuerst.
+        for n in 0..<3 { places.record(b, at: day(90 + Double(n))) }
+        XCTAssertEqual(places.top(8, at: day(93)).map(\.title), ["B", "A"])
+
+        // Neue ID derselben Haltestelle: kein doppelter Eintrag, neue ID gilt.
+        places.record(try decodeStop("neu", "A"), at: day(94))
+        let reloaded = FrequentPlaces(file: file)
+        XCTAssertEqual(reloaded.top(8, at: day(94)).map(\.queryValue), ["2", "neu"])
+        reloaded.remove(b)
+        XCTAssertEqual(FrequentPlaces(file: file).top(8).map(\.title), ["A"])
+
+        for n in 0..<60 { places.record(try decodeStop("x\(n)", "X\(n)"), at: day(95)) }
+        XCTAssertEqual(places.top(100, at: day(95)).count, 50)
+        XCTAssertTrue(places.top(100, at: day(95)).contains { $0.title == "X59" })
+    }
+
     func testOutdatedStopIsLookedUpAgain() async throws {
         let empty = plan([])
         let found = "[" + [stop("falsch", "A", lat: 48), stop("neu", "A", lat: 53.501)].joined(separator: ",") + "]"

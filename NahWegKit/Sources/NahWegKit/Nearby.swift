@@ -15,12 +15,14 @@ public struct NearbyPlaces: Sendable {
 }
 
 public extension Location {
+    internal static let unnamedPoint = "Punkt auf der Karte"
+
     /// Kartenpunkt; ohne Adresse in der Nähe mit allgemeinem Namen.
     static func mapPoint(lat: Double, lon: Double, address: Location? = nil) -> Location {
         let point = coordinate(lat: lat, lon: lon)
         let nearby = address.flatMap { distanceInMeters(lat, lon, $0.lat, $0.lon) < 150 ? $0 : nil }
         return Location(
-            type: "PLACE", placeID: "", name: nearby?.title ?? "Punkt auf der Karte",
+            type: "PLACE", placeID: "", name: nearby?.title ?? unnamedPoint,
             lat: point.lat, lon: point.lon,
             street: nil, houseNumber: nil, country: nearby?.country, areas: nearby?.areas)
     }
