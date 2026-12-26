@@ -5,13 +5,20 @@ extension WaitLimit {
     var label: String { minutes.map { "\($0) Min." } ?? "unbegrenzt" }
 }
 
-extension StartRadius {
+extension StopRadius {
     var label: String {
         switch meters {
-        case 0: "nur Starthaltestelle"
+        case 0: "nur diese Haltestelle"
         case ..<1000: "\(meters) m"
         default: "\(meters / 1000) km"
         }
+    }
+}
+
+extension StopAccess {
+    /// "mit dem Rad bis 3 km"
+    var label: String {
+        radius.meters == 0 ? radius.label : "\(byBike ? "mit dem Rad" : "zu Fuß") bis \(radius.label)"
     }
 }
 

@@ -7,6 +7,7 @@ public enum Walk: Hashable, Sendable {
     case toStop(Place)
     case bikeToStop(Place)
     case toDestination(Place)
+    case bikeToDestination(Place)
 
     public var title: String {
         switch self {
@@ -14,6 +15,7 @@ public enum Walk: Hashable, Sendable {
         case .toStop(let stop): "Zu Fuß zu \(stop.name)"
         case .bikeToStop(let stop): "Mit dem Rad zu \(stop.name)"
         case .toDestination: "Zu Fuß zum Ziel"
+        case .bikeToDestination: "Mit dem Rad zum Ziel"
         }
     }
 
@@ -21,26 +23,29 @@ public enum Walk: Hashable, Sendable {
     public var navigationTarget: Place? {
         switch self {
         case .transfer: nil
-        case .toStop(let place), .bikeToStop(let place), .toDestination(let place): place
+        case .toStop(let place), .bikeToStop(let place), .toDestination(let place), .bikeToDestination(let place): place
         }
     }
 
     /// Öffnet in Apple Karten den Weg vom aktuellen Standort dorthin.
     public var directionsURL: URL? {
-        if case .bikeToStop(let place) = self { return place.cyclingDirectionsURL }
-        return navigationTarget?.walkingDirectionsURL
+        isByBike ? navigationTarget?.cyclingDirectionsURL : navigationTarget?.walkingDirectionsURL
     }
 
     public var isByBike: Bool {
-        if case .bikeToStop = self { true } else { false }
+        switch self {
+        case .bikeToStop, .bikeToDestination: true
+        case .transfer, .toStop, .toDestination: false
+        }
     }
 }
 
 public extension Itinerary {
     func walk(at index: Int) -> Walk {
         let leg = legs[index]
-        if leg.mode == .bike { return .bikeToStop(leg.to) }
-        if index == legs.count - 1 { return .toDestination(leg.to) }
+        let isLast = index == legs.count - 1
+        if leg.mode == .bike { return isLast ? .bikeToDestination(leg.to) : .bikeToStop(leg.to) }
+        if isLast { return .toDestination(leg.to) }
         let isSameStation = leg.from.name == leg.to.name || leg.from.meters(to: leg.to) < 100
         return index > 0 && isSameStation ? .transfer(at: leg.to.name) : .toStop(leg.to)
     }

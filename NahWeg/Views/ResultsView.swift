@@ -146,13 +146,8 @@ private struct JourneyRow: View {
                 ? "Nur Fußweg"
                 : itinerary.transitLegs.map(\.shortLineName).joined(separator: " › "))
                 .font(.subheadline)
-            if let way = itinerary.wayToFirstStop {
-                Label(
-                    "\(way.seconds.durationText) \(way.byBike ? "mit dem Rad" : "zu Fuß"), ab \(way.stop)",
-                    systemImage: way.byBike ? "bicycle" : "figure.walk")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            if let way = itinerary.wayToFirstStop { wayLabel(way, "bis") }
+            if let way = itinerary.wayFromLastStop { wayLabel(way, "ab") }
             HStack {
                 if !itinerary.isWalkOnly {
                     Text(itinerary.transfers.transferText)
@@ -178,5 +173,13 @@ private struct JourneyRow: View {
             .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+    }
+
+    private func wayLabel(_ way: StopWay, _ direction: String) -> some View {
+        Label(
+            "\(way.seconds.durationText) \(way.byBike ? "mit dem Rad" : "zu Fuß") \(direction) \(way.stop)",
+            systemImage: way.byBike ? "bicycle" : "figure.walk")
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 }

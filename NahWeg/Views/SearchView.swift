@@ -13,6 +13,7 @@ struct SearchView: View {
     @State private var editing: Field?
     @State private var showsResults = false
     @State private var showsInfo = false
+    @State private var showsOptions = false
 
     var body: some View {
         @Bindable var search = search
@@ -53,19 +54,25 @@ struct SearchView: View {
                     if search.timeChoice != .now {
                         DatePicker(search.timeChoice.rawValue, selection: $search.date)
                     }
-                    Picker("Zur Haltestelle", selection: $search.startAccess.byBike) {
-                        Label("Zu Fuß", systemImage: "figure.walk").tag(false)
-                        Label("Mit dem Rad", systemImage: "bicycle").tag(true)
-                    }
-                    Picker("Umkreis um den Start", selection: $search.startAccess.radius) {
-                        ForEach(search.startAccess.choices, id: \.self) { Text($0.label) }
-                    }
-                    Picker("Wartezeit je Umstieg bis", selection: $search.waitLimit) {
-                        ForEach(WaitLimit.choices, id: \.self) { Text($0.label) }
+                }
+
+                Section {
+                    DisclosureGroup(isExpanded: $showsOptions) {
+                        accessPickers("Vom Start zur Haltestelle", $search.startAccess)
+                        accessPickers("Von der Haltestelle zum Ziel", $search.destinationAccess)
+                        Picker("Wartezeit je Umstieg bis", selection: $search.waitLimit) {
+                            ForEach(WaitLimit.choices, id: \.self) { Text($0.label) }
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Wege und Wartezeit")
+                            Text("Start: \(search.startAccess.label)\nZiel: \(search.destinationAccess.label)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 } footer: {
-                    Text("Haltestellen im Umkreis werden einbezogen. Der Weg dorthin zählt zur Reisezeit."
-                        + (search.startAccess.byBike ? " Das Rad bleibt an der Haltestelle." : ""))
+                    if showsOptions { Text(accessNote) }
                 }
 
                 Section {
@@ -100,6 +107,27 @@ struct SearchView: View {
                 }
             }
             .sheet(isPresented: $showsInfo) { InfoView() }
+        }
+    }
+
+    @ViewBuilder
+    private func accessPickers(_ title: String, _ access: Binding<StopAccess>) -> some View {
+        Picker(title, selection: access.byBike) {
+            Label("Zu Fuß", systemImage: "figure.walk").tag(false)
+            Label("Mit dem Rad", systemImage: "bicycle").tag(true)
+        }
+        Picker("Umkreis", selection: access.radius) {
+            ForEach(access.wrappedValue.choices, id: \.self) { Text($0.label) }
+        }
+    }
+
+    private var accessNote: String {
+        let note = "Haltestellen im Umkreis werden einbezogen, die Wege zählen zur Reisezeit."
+        return switch (search.startAccess.byBike, search.destinationAccess.byBike) {
+        case (false, false): note
+        case (true, false): note + " Das Rad bleibt an der ersten Haltestelle."
+        case (false, true): note + " Das Rad muss an der letzten Haltestelle bereitstehen."
+        case (true, true): note + " Nimmst du dein Rad mit, brauchst du dafür meist ein eigenes Ticket."
         }
     }
 

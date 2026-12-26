@@ -264,9 +264,10 @@ final class NahWegKitTests: XCTestCase {
 
     // MARK: Mitteilungen
 
-    func testStartAccess() async throws {
+    func testStopAccess() async throws {
         func check(
-            _ start: Location, _ access: StartAccess, cursor: String? = nil, expected: String
+            _ start: Location, _ access: StopAccess, egress: StopAccess = StopAccess(),
+            to end: Location? = nil, cursor: String? = nil, expected: String
         ) async throws {
             let done = expectation(description: "Anfrage")
             let api = client(plan([])) { request in
@@ -275,25 +276,33 @@ final class NahWegKitTests: XCTestCase {
                 done.fulfill()
             }
             _ = try await api.journeys(
-                from: start, to: location(), time: .departure(.now), access: access, cursor: cursor)
+                from: start, to: end ?? location(), time: .departure(.now),
+                access: access, egress: egress, cursor: cursor)
             await fulfillment(of: [done], timeout: 1)
         }
-        func walk(_ meters: Int) -> StartAccess { StartAccess(walkRadius: StartRadius(meters: meters)) }
-        let bike = StartAccess(byBike: true, bikeRadius: StartRadius(meters: 10_000))
+        func walk(_ meters: Int) -> StopAccess { StopAccess(walkRadius: StopRadius(meters: meters)) }
+        let bike = StopAccess(byBike: true, bikeRadius: StopRadius(meters: 10_000))
         try await check(location(), walk(0), expected: "preTransitModes=WALK&maxPreTransitTime=0")
         try await check(location(type: "ADDRESS"), walk(0), expected: "maxPreTransitTime=450")
         try await check(location(), walk(3000), cursor: "c", expected: "maxPreTransitTime=2700")
         try await check(location(), bike, cursor: "c", expected: "preTransitModes=BIKE&maxPreTransitTime=2500")
+
+        try await check(location(), bike, expected: "postTransitModes=WALK&maxPostTransitTime=900")
+        try await check(
+            location(), walk(0), egress: bike, cursor: "c",
+            expected: "maxPreTransitTime=0&postTransitModes=BIKE&maxPostTransitTime=2500")
+        try await check(
+            location(), walk(0), egress: walk(0), to: location(type: "ADDRESS"), expected: "maxPostTransitTime=450")
     }
 
     func testRadiusIsKeptPerMode() throws {
-        var access = StartAccess()
+        var access = StopAccess()
         XCTAssertTrue(access.choices.contains(access.radius))
-        access.radius = StartRadius(meters: 500)
+        access.radius = StopRadius(meters: 500)
         access.byBike = true
         XCTAssertTrue(access.choices.contains(access.radius))
-        access.radius = StartRadius(meters: 10_000)
-        let saved = try JSONDecoder().decode(StartAccess.self, from: JSONEncoder().encode(access))
+        access.radius = StopRadius(meters: 10_000)
+        let saved = try JSONDecoder().decode(StopAccess.self, from: JSONEncoder().encode(access))
         XCTAssertEqual(saved.radius.meters, 10_000)
         access.byBike = false
         XCTAssertEqual(access.radius.meters, 500)
@@ -317,6 +326,24 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertEqual(
             bike.walk(at: 0).directionsURL?.absoluteString,
             "https://maps.apple.com/directions?destination=50.0,10.0&mode=cycling")
+    }
+
+    func testWayFromLastStop() async throws {
+        let train = live("RE1", ("08:00", "08:10"), ("08:00", "08:10"))
+        let ride = transferWalk.replacingOccurrences(of: "WALK", with: "BIKE")
+        var trips: [Itinerary] = []
+        for legs in [[train, ride], [train, transferWalk], [ride, train]] {
+            trips += try await search(plan([itinerary(legs)])).itineraries
+        }
+        XCTAssertEqual(trips.map { $0.wayFromLastStop?.byBike }, [true, false, nil])
+        XCTAssertEqual(trips[0].wayFromLastStop?.seconds, 300)
+        XCTAssertEqual(trips[0].wayFromLastStop?.stop, "Z")
+        XCTAssertNil(trips[0].wayToFirstStop)
+        XCTAssertEqual(trips[0].walk(at: 1).title, "Mit dem Rad zum Ziel")
+        XCTAssertTrue(trips[0].walk(at: 1).directionsURL!.absoluteString.hasSuffix("&mode=cycling"))
+        XCTAssertEqual(trips[1].walk(at: 1).title, "Zu Fuß zum Ziel")
+        XCTAssertEqual(trips[0].longestWait, 0)
+        XCTAssertEqual(trips[0].problems, [])
     }
 
     func testWaitLimit() async throws {

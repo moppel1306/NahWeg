@@ -25,8 +25,12 @@ final class JourneySearch {
         didSet { waitLimitFile.save(waitLimit) }
     }
     /// Bleibt gespeichert und gilt ab der nächsten Suche.
-    var startAccess: StartAccess {
+    var startAccess: StopAccess {
         didSet { startAccessFile.save(startAccess) }
+    }
+    /// Wie `startAccess`, aber von der letzten Haltestelle zum Ziel
+    var destinationAccess: StopAccess {
+        didSet { destinationAccessFile.save(destinationAccess) }
     }
     /// Blendet lange Wartezeiten nur für die aktuelle Suche ein.
     var showsLongWaits = false
@@ -43,7 +47,8 @@ final class JourneySearch {
     private var generation = 0
 
     private let waitLimitFile = LocalFile<WaitLimit>(url: LocalFile<WaitLimit>.defaultURL("Wartezeit.json"))
-    private let startAccessFile = LocalFile<StartAccess>(url: LocalFile<StartAccess>.defaultURL("Startweg.json"))
+    private let startAccessFile = LocalFile<StopAccess>(url: LocalFile<StopAccess>.defaultURL("Startweg.json"))
+    private let destinationAccessFile = LocalFile<StopAccess>(url: LocalFile<StopAccess>.defaultURL("Zielweg.json"))
     let favorites = FavoriteRoutes()
     let frequentPlaces = FrequentPlaces()
     let client = TransitClient(userAgent: AppConfig.userAgent)
@@ -60,10 +65,15 @@ final class JourneySearch {
 
     init() {
         waitLimit = waitLimitFile.load() ?? .standard
-        startAccess = startAccessFile.load() ?? StartAccess()
+        startAccess = startAccessFile.load() ?? StopAccess()
+        destinationAccess = destinationAccessFile.load() ?? StopAccess()
     }
 
-    func swapPlaces() { (from, to) = (to, from) }
+    /// Tauscht auch die Wege: Ein Rad am heimischen Bahnhof steht auf der Rückfahrt am Ziel.
+    func swapPlaces() {
+        (from, to) = (to, from)
+        (startAccess, destinationAccess) = (destinationAccess, startAccess)
+    }
 
     func search() async {
         guard let from, let to else { return }
@@ -83,7 +93,8 @@ final class JourneySearch {
             phase = .loading
 
             let page = try await client.journeys(
-                from: places.from, to: places.to, time: activeTime, access: startAccess)
+                from: places.from, to: places.to, time: activeTime,
+                access: startAccess, egress: destinationAccess)
             guard current == generation else { return }
             found = page.itineraries
             cursor = page.cursor
@@ -132,7 +143,8 @@ final class JourneySearch {
         defer { isLoadingMore = false }
         do {
             let page = try await client.journeys(
-                from: places.from, to: places.to, time: activeTime, access: startAccess, cursor: cursor)
+                from: places.from, to: places.to, time: activeTime,
+                access: startAccess, egress: destinationAccess, cursor: cursor)
             guard current == generation else { return }
             found = (found + page.itineraries).removingDuplicates()
             self.cursor = page.cursor
