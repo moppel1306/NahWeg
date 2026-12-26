@@ -24,6 +24,8 @@ final class JourneySearch {
     private(set) var phase = Phase.loading
     private(set) var isLoadingMore = false
     private(set) var loadMoreError: String?
+    /// Wegen zu langer Wartezeit beim Umsteigen ausgeblendet
+    private(set) var hiddenLongWaits = 0
     private var found: [Itinerary] = []
     private var cursor: String?
     /// Start und Ziel der laufenden Suche, auch für weitere Seiten
@@ -49,6 +51,7 @@ final class JourneySearch {
         let current = generation
         phase = from == .currentPosition || to == .currentPosition ? .locating : .loading
         found = []
+        hiddenLongWaits = 0
         cursor = nil
         loadMoreError = nil
         activePlaces = nil
@@ -62,6 +65,7 @@ final class JourneySearch {
             let page = try await client.journeys(from: places.from, to: places.to, time: activeTime)
             guard current == generation else { return }
             found = page.itineraries
+            hiddenLongWaits = page.hiddenLongWaits
             cursor = page.cursor
             activePlaces = (page.from, page.to)
             adoptRefreshedStops(old: places, new: (page.from, page.to))
@@ -111,6 +115,7 @@ final class JourneySearch {
                 from: places.from, to: places.to, time: activeTime, cursor: cursor)
             guard current == generation else { return }
             found = (found + page.itineraries).removingDuplicates()
+            hiddenLongWaits += page.hiddenLongWaits
             self.cursor = page.cursor
         } catch is CancellationError {
             return

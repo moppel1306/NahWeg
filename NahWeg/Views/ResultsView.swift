@@ -39,7 +39,10 @@ struct ResultsView: View {
                     }
                     .disabled(search.isLoadingMore)
                 } footer: {
-                    if let error = search.loadMoreError { Text(error) }
+                    VStack(alignment: .leading) {
+                        if let error = search.loadMoreError { Text(error) }
+                        if search.hiddenLongWaits > 0, !search.results.isEmpty { Text(hiddenText) }
+                    }
                 }
             }
         }
@@ -63,7 +66,9 @@ struct ResultsView: View {
             case .loaded where search.results.isEmpty:
                 ContentUnavailableView(
                     "Keine Verbindung gefunden", systemImage: "tram",
-                    description: Text("In diesem Zeitraum gibt es keine Verbindung nur mit Nah- und Regionalverkehr."))
+                    description: Text(search.hiddenLongWaits > 0
+                        ? hiddenText
+                        : "In diesem Zeitraum gibt es keine Verbindung nur mit Nah- und Regionalverkehr."))
             case .loaded:
                 EmptyView()
             }
@@ -84,6 +89,11 @@ struct ResultsView: View {
         .refreshable { await search.search() }
         // Nicht `.task`: das liefe bei der Rückkehr aus den Details erneut.
         .onFirstAppear { await search.search() }
+    }
+
+    private var hiddenText: String {
+        let count = search.hiddenLongWaits == 1 ? "1 Verbindung" : "\(search.hiddenLongWaits) Verbindungen"
+        return "\(count) mit mehr als 60 Min. Wartezeit beim Umsteigen ausgeblendet."
     }
 }
 

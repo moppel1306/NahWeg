@@ -264,6 +264,18 @@ final class NahWegKitTests: XCTestCase {
 
     // MARK: Mitteilungen
 
+    func testLongWaitsAreHidden() async throws {
+        func trip(_ departure: String, walk: Bool = false) -> String {
+            let first = live("RE1", ("08:00", "08:10"), ("08:00", "08:10"))
+            let second = live("RE2", (departure, "11:00"), (departure, "11:00"))
+            return itinerary([first] + (walk ? [transferWalk] : []) + [second], end: "2026-12-27T11:00:00Z")
+        }
+        // Ankunft 08:10; genau 60 Minuten sind noch erlaubt, der Fußweg (5 Min.) zählt nicht als Warten.
+        let page = try await search(plan([trip("09:10"), trip("09:11"), trip("09:15", walk: true), trip("09:16", walk: true)]))
+        XCTAssertEqual(page.itineraries.map { $0.longestWait / 60 }, [60, 60])
+        XCTAssertEqual(page.hiddenLongWaits, 2)
+    }
+
     func testClockIsGermanTime() {
         XCTAssertEqual(date("2026-12-27T08:05:00Z").clock, "09:05")
         XCTAssertEqual(date("2026-07-01T22:30:00Z").clock, "00:30")

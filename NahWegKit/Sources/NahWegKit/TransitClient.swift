@@ -16,6 +16,8 @@ public struct JourneyPage: Sendable {
     public let to: Location
     /// Für spätere Abfahrten bzw. frühere Ankünfte; `nil`, wenn es nichts mehr gibt.
     public let cursor: String?
+    /// So viele Verbindungen fehlen, weil man beim Umsteigen zu lange wartet.
+    public let hiddenLongWaits: Int
 }
 
 public enum TransitError: Error, Equatable, LocalizedError {
@@ -126,12 +128,15 @@ public struct TransitClient: Sendable {
                 && !itinerary.legs.contains(where: \.isCancelled)
                 && (!arriveBy || itinerary.endTime <= date)
         }
+        .removingDuplicates()
+        let shown = usable.filter { $0.longestWait <= Itinerary.maximumWait }
         let next = arriveBy ? response.previousPageCursor : response.nextPageCursor
         return JourneyPage(
-            itineraries: usable.removingDuplicates(),
+            itineraries: shown,
             from: from,
             to: to,
-            cursor: next.flatMap { $0.isEmpty ? nil : $0 }
+            cursor: next.flatMap { $0.isEmpty ? nil : $0 },
+            hiddenLongWaits: usable.count - shown.count
         )
     }
 

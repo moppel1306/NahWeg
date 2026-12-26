@@ -11,6 +11,7 @@ iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit 
 - Lieblingsstrecken mit einem Tipp suchen, auch als Rückweg
 - Suche ab jetzt, nach Abfahrt oder nach Ankunft
 - Nur Nah- und Regionalverkehr: RE, RB, S-Bahn, U-Bahn, Tram, Bus, Fähre
+- Verbindungen mit mehr als 60 Minuten Wartezeit an einem Umstieg werden ausgeblendet
 - Sortierung nach Reisezeit, Ankunft (bzw. Abfahrt) oder Umstiegen
 - Details mit Gleisen und Zwischenhalten
 - Echtzeit, soweit verfügbar: Verspätungen, Ausfälle, Gleiswechsel, gefährdete Anschlüsse und Störungsmeldungen, in den Details jede Minute aktualisiert
