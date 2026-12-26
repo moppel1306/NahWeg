@@ -2,27 +2,38 @@ import BackgroundTasks
 import Foundation
 import NahWegKit
 import Observation
+import UIKit
 import UserNotifications
 
 /// Begleitet eine Verbindung mit Mitteilungen.
 ///
 /// Erinnerungen werden fest auf dem iPhone geplant und kommen auch bei
 /// geschlossener App pünktlich. Änderungen bemerkt die App jede Minute, solange
-/// sie offen ist, sonst nur, wenn iOS ihr eine Aktualisierung erlaubt.
+/// sie offen ist, sonst nur, wenn iOS ihr eine Aktualisierung erlaubt. Mit
+/// eingerichtetem Push-Server überwacht zusätzlich dieser die Verbindung.
 @MainActor
 @Observable
 final class JourneyTracker {
     nonisolated static let refreshTaskID = "io.github.moppel1306.NahWeg.refresh"
 
     private(set) var tracked: TrackedJourney?
+    private var push: PushState
+
+    /// Der Server meldet Änderungen; die App schweigt dann, sonst käme alles doppelt.
+    var isPushActive: Bool { push.isActive }
 
     private let client = TransitClient(userAgent: AppConfig.userAgent)
     private let file = LocalFile<TrackedJourney>(url: LocalFile<TrackedJourney>.defaultURL("Begleitung.json"))
+    private let pushFile = LocalFile<PushState>(url: LocalFile<PushState>.defaultURL("Push.json"))
+    private let pushServer = AppConfig.pushServer.map { PushServerClient(baseURL: $0) }
+    private var deviceToken: String?
+    private var pushSync: Task<Void, Never>?
     private let presenter = NotificationPresenter()
     private var center: UNUserNotificationCenter { .current() }
 
     init() {
         tracked = file.load()
+        push = pushFile.load() ?? PushState()
         center.delegate = presenter
         stopIfOver()
     }
@@ -34,6 +45,7 @@ final class JourneyTracker {
         guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
         // Beginnt die Reise an der Haltestelle, ist der Weg dorthin nicht eingerechnet.
         store(TrackedJourney(itinerary, leadMinutes: itinerary.firstStopWithoutWalk == nil ? 5 : 15))
+        syncPush()
         return true
     }
 
@@ -42,12 +54,14 @@ final class JourneyTracker {
         file.delete()
         center.removeAllPendingNotificationRequests()
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
+        syncPush()
     }
 
     func setLeadMinutes(_ minutes: Int) {
         guard var journey = tracked else { return }
         journey.leadMinutes = minutes
         store(journey)
+        syncPush()
     }
 
     /// Übernimmt neue Zeiten, auch wenn sie die Detailansicht geladen hat.
@@ -55,11 +69,13 @@ final class JourneyTracker {
         guard var journey = tracked, isTracking(itinerary) else { return }
         let messages = journey.update(with: itinerary)
         store(journey)
+        guard !isPushActive else { return }
         for message in messages { send(message, id: UUID().uuidString, trigger: nil) }
     }
 
     /// Läuft, solange die App offen ist.
     func followWhileActive() async {
+        syncPush()
         while !Task.isCancelled {
             stopIfOver()
             // Die Detailansicht aktualisiert womöglich gerade selbst.
@@ -83,7 +99,57 @@ final class JourneyTracker {
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    private func refresh() async {
+    // MARK: Push
+
+    func receive(deviceToken: Data) {
+        self.deviceToken = deviceToken.map { String(format: "%02x", $0) }.joined()
+        syncPush()
+    }
+
+    /// Bringt den Server auf den Stand der App, ein Abgleich nach dem anderen.
+    private func syncPush() {
+        guard let pushServer else { return }
+        pushSync = Task { [previous = pushSync] in
+            await previous?.value
+            await sync(with: pushServer)
+        }
+    }
+
+    private func sync(with server: PushServerClient) async {
+        do {
+            if let journey = tracked {
+                guard let deviceToken else {
+                    // Der Abgleich läuft weiter, sobald iOS die Gerätekennung liefert.
+                    return UIApplication.shared.registerForRemoteNotifications()
+                }
+                // Auch wenn die Antwort ausbleibt, kann der Auftrag angekommen sein.
+                push.mayBeRegistered = true
+                pushFile.save(push)
+                try await server.register(
+                    PushRegistration(deviceToken: deviceToken, sandbox: Self.usesSandbox, journey: journey),
+                    id: push.id)
+                push.isActive = true
+            } else if push.mayBeRegistered {
+                push.isActive = false
+                try await server.unregister(id: push.id)
+                push.mayBeRegistered = false
+            }
+        } catch {
+            // Beim nächsten Öffnen der App folgt ein neuer Versuch.
+            push.isActive = false
+        }
+        pushFile.save(push)
+    }
+
+    private static var usesSandbox: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+
+    func refresh() async {
         guard let journey = tracked, journey.itinerary.isWorthRefreshing(),
               let new = try? await client.refresh(journey.itinerary)
         else { return }
@@ -112,6 +178,12 @@ final class JourneyTracker {
         content.threadIdentifier = "begleitung"
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
+}
+
+private struct PushState: Codable {
+    var id = UUID()
+    var mayBeRegistered = false
+    var isActive = false
 }
 
 /// Zeigt Mitteilungen auch an, während die App offen ist.

@@ -43,6 +43,9 @@ struct TrackingSection: View {
         let start = itinerary.firstStopWithoutWalk == nil
             ? ""
             : "Der Weg zur ersten Haltestelle ist nicht eingerechnet. "
+        if tracker.isPushActive {
+            return start + "Änderungen meldet dir der NahWeg-Server, auch bei geschlossener App. Er erhält dafür diese Verbindung und die Kennung deines Geräts für Mitteilungen und löscht beides nach der Reise."
+        }
         return start + "Änderungen prüft die App jede Minute, solange sie offen ist. Im Hintergrund entscheidet iOS, wann sie nachsehen darf; Verspätungen können dann später gemeldet werden."
     }
 

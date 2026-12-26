@@ -264,6 +264,40 @@ final class NahWegKitTests: XCTestCase {
 
     // MARK: Mitteilungen
 
+    func testClockIsGermanTime() {
+        XCTAssertEqual(date("2026-12-27T08:05:00Z").clock, "09:05")
+        XCTAssertEqual(date("2026-07-01T22:30:00Z").clock, "00:30")
+    }
+
+    func testPushRegistration() async throws {
+        let trip = try await journey([live("RE1", ("08:20", "08:40"), ("08:20", "08:40"))])
+        let now = date("2026-12-27T07:00:00Z")
+        var registration = PushRegistration(
+            deviceToken: String(repeating: "a1", count: 32), sandbox: true,
+            journey: TrackedJourney(trip, leadMinutes: 5, at: now))
+        XCTAssertTrue(registration.isValid(at: now))
+        XCTAssertFalse(registration.isValid(at: date("2026-12-28T07:00:00Z")))
+
+        let id = UUID()
+        let sent = registration
+        let client = PushServerClient(baseURL: URL(string: "https://push.example/x")!) { request in
+            XCTAssertEqual(request.url?.absoluteString, "https://push.example/x/v1/journeys/\(id.uuidString)")
+            if request.httpMethod == "PUT" {
+                let decoded = try PushRegistration.decoder.decode(PushRegistration.self, from: request.httpBody ?? Data())
+                XCTAssertEqual(decoded.journey, sent.journey)
+            }
+            return (Data(), request.httpMethod == "PUT" ? 204 : 500)
+        }
+        try await client.register(registration, id: id)
+        do {
+            try await client.unregister(id: id)
+            XCTFail("Fehler erwartet")
+        } catch { XCTAssertEqual(error as? TransitError, .server(status: 500)) }
+
+        registration.deviceToken = "../../x"
+        XCTAssertFalse(registration.isValid(at: now))
+    }
+
     func testReminders() async throws {
         let walk = transferWalk // 5 Minuten
         let trip = try await journey([

@@ -4,3 +4,5 @@
 DerivedData/
 xcuserdata/
 *.xcuserstate
+*.p8
+.env

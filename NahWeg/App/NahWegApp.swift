@@ -3,8 +3,10 @@ import SwiftUI
 @main
 struct NahWegApp: App {
     @State private var search = JourneySearch()
-    @State private var tracker = JourneyTracker()
+    @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @Environment(\.scenePhase) private var scenePhase
+
+    private var tracker: JourneyTracker { appDelegate.tracker }
 
     var body: some Scene {
         WindowGroup {

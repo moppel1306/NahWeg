@@ -16,6 +16,7 @@ iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit 
 - Echtzeit, soweit verfügbar: Verspätungen, Ausfälle, Gleiswechsel, gefährdete Anschlüsse und Störungsmeldungen, in den Details jede Minute aktualisiert
 - Fußweg-Navigation zu Haltestellen und zum Ziel in Apple Karten
 - Mitteilungen zu einer Verbindung: Aufbruch, Umstieg, Ausstieg, Verspätung, Gleiswechsel, Ausfall
+- Vorbereitet: Push-Mitteilungen über einen eigenen Server, auch bei geschlossener App ([Einrichtung](Server/README.md))
 - Hinweis „Ticket prüfen“ bei Fahrten über die Grenze, Fähren, Standseilbahnen und unbekannten Zuggattungen
 
 ## Auf dem iPhone installieren
@@ -32,9 +33,10 @@ Voraussetzungen: ein Mac mit **Xcode 26 oder neuer** und ein iPhone mit **iOS 26
 | --- | --- |
 | `NahWeg/` | Oberfläche (SwiftUI) |
 | `NahWegKit/` | Fahrplanabfrage, Ticketregeln und Sortierung, mit Tests |
+| `Server/` | Push-Server, nutzt dieselbe Logik aus `NahWegKit` |
 | `Design/` | App-Icon als SVG |
 
-Tests: `cd NahWegKit && swift test`
+Tests: `cd NahWegKit && swift test`, ebenso in `Server/`
 
 Was als gültig zählt, steht in `NahWegKit/Sources/NahWegKit/TicketRules.swift`. Die Regel ist bewusst streng:
 Fernverkehr fällt immer heraus, auch auf Strecken mit einzelnen freigegebenen IC-Zügen.
@@ -53,6 +55,6 @@ Die Daten kommen von [Transitous](https://transitous.org). Die [Nutzungsregeln](
 
 - [ ] Repository öffentlich stellen
 - [ ] Erwartete Nutzung mit Transitous abstimmen
-- [ ] Datenschutzerklärung veröffentlichen und die Angaben in App Store Connect ausfüllen (auch den Standort, der an Transitous geht)
+- [ ] Datenschutzerklärung veröffentlichen und die Angaben in App Store Connect ausfüllen (auch den Standort, der an Transitous geht, sowie Verbindung und Gerätekennung auf dem Push-Server)
 
 Lizenz: [MIT](LICENSE). Grenzverlauf: Natural Earth (gemeinfrei).

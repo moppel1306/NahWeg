@@ -3,6 +3,11 @@ import Foundation
 public struct JourneyMessage: Hashable, Sendable {
     public let title: String
     public let body: String
+
+    public init(title: String, body: String) {
+        self.title = title
+        self.body = body
+    }
 }
 
 /// Vorab planbare Erinnerung zu einem festen Zeitpunkt.
@@ -138,7 +143,14 @@ public extension Itinerary {
 }
 
 public extension Date {
-    var clock: String { formatted(date: .omitted, time: .shortened) }
+    /// Uhrzeit wie auf dem Bahnhof: immer deutsche Zeit, auch wenn der Server
+    /// in UTC läuft oder das iPhone anders eingestellt ist.
+    var clock: String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .current
+        let parts = calendar.dateComponents([.hour, .minute], from: self)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
 }
 
 private extension Leg {
