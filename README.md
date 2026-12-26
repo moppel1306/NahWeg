@@ -15,6 +15,7 @@ iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit 
 - Details mit Gleisen und Zwischenhalten
 - Echtzeit, soweit verfügbar: Verspätungen, Ausfälle, Gleiswechsel, gefährdete Anschlüsse und Störungsmeldungen, in den Details jede Minute aktualisiert
 - Fußweg-Navigation zu Haltestellen und zum Ziel in Apple Karten
+- Mitteilungen zu einer Verbindung: Aufbruch, Umstieg, Ausstieg, Verspätung, Gleiswechsel, Ausfall
 - Hinweis „Ticket prüfen“ bei Fahrten über die Grenze, Fähren, Standseilbahnen und unbekannten Zuggattungen
 
 ## Auf dem iPhone installieren

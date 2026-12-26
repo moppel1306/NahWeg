@@ -80,7 +80,7 @@ public struct Location: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-public struct Place: Decodable, Hashable, Sendable {
+public struct Place: Codable, Hashable, Sendable {
     public let name: String
     public let lat: Double
     public let lon: Double
@@ -95,7 +95,7 @@ public struct Place: Decodable, Hashable, Sendable {
     let alerts: [ServiceAlert]?
 }
 
-public struct Leg: Decodable, Hashable, Sendable {
+public struct Leg: Codable, Hashable, Sendable {
     public let mode: Mode
     public let from: Place
     public let to: Place
@@ -141,7 +141,7 @@ public struct Leg: Decodable, Hashable, Sendable {
     }
 }
 
-public struct Itinerary: Decodable, Hashable, Identifiable, Sendable {
+public struct Itinerary: Codable, Hashable, Identifiable, Sendable {
     /// Sekunden
     public let duration: Int
     public let startTime: Date

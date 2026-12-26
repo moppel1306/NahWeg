@@ -9,6 +9,7 @@ struct SearchView: View {
     }
 
     @Environment(JourneySearch.self) private var search
+    @Environment(JourneyTracker.self) private var tracker
     @State private var editing: Field?
     @State private var showsResults = false
     @State private var showsInfo = false
@@ -18,6 +19,16 @@ struct SearchView: View {
 
         NavigationStack {
             Form {
+                if let journey = tracker.tracked {
+                    Section("Aktuelle Reise") {
+                        NavigationLink {
+                            JourneyDetailView(itinerary: journey.itinerary)
+                        } label: {
+                            trackedRow(journey.itinerary)
+                        }
+                    }
+                }
+
                 Section {
                     HStack {
                         VStack(alignment: .leading, spacing: 0) {
@@ -76,6 +87,22 @@ struct SearchView: View {
                 }
             }
             .sheet(isPresented: $showsInfo) { InfoView() }
+        }
+    }
+
+    @ViewBuilder
+    private func trackedRow(_ itinerary: Itinerary) -> some View {
+        if let first = itinerary.transitLegs.first, let last = itinerary.transitLegs.last {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(first.startTime.clock) \(first.from.name)")
+                Text("\(last.endTime.clock) \(last.to.name)")
+                if let problem = itinerary.problems.first {
+                    Text(problem.text)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+            .monospacedDigit()
         }
     }
 

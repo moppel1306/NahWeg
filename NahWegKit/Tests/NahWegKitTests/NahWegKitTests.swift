@@ -230,8 +230,8 @@ final class NahWegKitTests: XCTestCase {
             .replacingOccurrences(of: #""duration":600"#, with: #""duration":300"#)
     }
 
-    private func journey(_ legs: [String]) async throws -> Itinerary {
-        try await client(itinerary(legs)).refresh(search(plan([itinerary([leg("BUS", "1")])])).itineraries[0])
+    private func journey(_ legs: [String], end: String = "2026-12-27T09:00:00Z") async throws -> Itinerary {
+        try await client(itinerary(legs, end: end)).refresh(search(plan([itinerary([leg("BUS", "1")])])).itineraries[0])
     }
 
     func testConnections() async throws {
@@ -260,6 +260,67 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertEqual(result.legs[0].from.formerTrack, "12")
         XCTAssertEqual(result.legs[0].to.displayTrack, "2")
         XCTAssertNil(result.legs[0].to.formerTrack)
+    }
+
+    // MARK: Mitteilungen
+
+    func testReminders() async throws {
+        let walk = transferWalk // 5 Minuten
+        let trip = try await journey([
+            walk, live("RE1 (5)", ("08:20", "08:40"), ("08:22", "08:42")),
+            walk, live("RE2", ("08:50", "09:30"), ("08:50", "09:30")),
+        ], end: "2026-12-27T09:30:00Z")
+        var tracked = TrackedJourney(trip, leadMinutes: 10, at: date("2026-12-27T07:00:00Z"))
+        let all = tracked.reminders(at: date("2026-12-27T07:00:00Z"))
+        XCTAssertEqual(all.map(\.id), ["aufbruch", "ausstieg-0", "ausstieg-1"])
+        XCTAssertEqual(all.map(\.date), [
+            date("2026-12-27T08:07:00Z"), date("2026-12-27T08:39:00Z"), date("2026-12-27T09:27:00Z"),
+        ])
+        XCTAssertEqual(all[0].message.title, "In 10 Min. aufbrechen")
+        XCTAssertTrue(all[0].message.body.hasPrefix("RE1 um "), all[0].message.body)
+        XCTAssertEqual(tracked.reminders(at: date("2026-12-27T08:30:00Z")).map(\.id), ["ausstieg-0", "ausstieg-1"])
+        tracked.leadMinutes = 0
+        XCTAssertEqual(tracked.reminders(at: date("2026-12-27T07:00:00Z"))[0].date, date("2026-12-27T08:17:00Z"))
+
+        let stored = try JSONDecoder().decode(TrackedJourney.self, from: JSONEncoder().encode(tracked))
+        XCTAssertEqual(stored, tracked)
+        XCTAssertFalse(tracked.isOver(at: date("2026-12-27T09:40:00Z")))
+        XCTAssertTrue(tracked.isOver(at: date("2026-12-27T09:46:00Z")))
+    }
+
+    func testChangeMessages() async throws {
+        func trip(_ start: String, _ end: String, extra: String = "", track: String = "16") async throws -> Itinerary {
+            try await journey([live("RE1", ("08:20", "08:40"), (start, end), extra: extra)
+                .replacingOccurrences(of: #""track":"16""#, with: "\"track\":\"\(track)\"")])
+        }
+        let now = date("2026-12-27T08:00:00Z")
+        var tracked = TrackedJourney(try await trip("08:20", "08:40"), leadMinutes: 5, at: now)
+        func check(_ new: Itinerary, at time: Date? = nil, _ expected: [String], line: UInt = #line) {
+            XCTAssertEqual(tracked.update(with: new, at: time ?? now).map(\.title), expected, line: line)
+        }
+
+        // Kleine Schritte summieren sich, gemeldet wird einmal.
+        check(try await trip("08:22", "08:42"), [])
+        check(try await trip("08:24", "08:44"), ["RE1: 4 Min. später"])
+        check(try await trip("08:25", "08:45"), [])
+        check(try await trip("08:25", "08:45", track: "3"), ["Gleiswechsel: Gleis 3"])
+        check(try await trip("08:25", "08:45", track: "3"), [])
+        check(try await trip("08:20", "08:40", track: "3"), ["RE1 wieder pünktlich"])
+        // Nach der Abfahrt zählt nur noch die Ankunft.
+        let riding = date("2026-12-27T08:30:00Z")
+        check(try await trip("08:20", "08:46", track: "4"), at: riding, ["Neue Ankunftszeit"])
+        let cancelled = try await trip("08:20", "08:46", extra: #""cancelled":true,"#)
+        check(cancelled, at: riding, ["Verbindung gefährdet"])
+        check(cancelled, at: riding, [])
+        XCTAssertEqual(tracked.reminders(at: riding), [])
+    }
+
+    func testReminderIsNotLostWhenDelayShrinks() async throws {
+        let late = try await journey([live("RE1", ("08:20", "08:40"), ("08:40", "09:00"))])
+        let onTime = try await journey([live("RE1", ("08:20", "08:40"), ("08:20", "08:40"))])
+        var tracked = TrackedJourney(late, leadMinutes: 10, at: date("2026-12-27T08:00:00Z"))
+        let messages = tracked.update(with: onTime, at: date("2026-12-27T08:12:00Z"))
+        XCTAssertEqual(messages.map(\.title), ["RE1 wieder pünktlich", "Zeit zum Aufbrechen"])
     }
 
     func testIntermediateStopTimes() async throws {

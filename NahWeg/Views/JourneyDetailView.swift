@@ -8,6 +8,7 @@ struct JourneyDetailView: View {
     @State private var updateFailed = false
 
     @Environment(JourneySearch.self) private var search
+    @Environment(JourneyTracker.self) private var tracker
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
@@ -52,6 +53,10 @@ struct JourneyDetailView: View {
                 } else if let updatedAt {
                     Text("Aktualisiert um \(updatedAt.clock)")
                 }
+            }
+
+            if !itinerary.isWalkOnly, itinerary.endTime > .now {
+                TrackingSection(itinerary: itinerary)
             }
 
             if !itinerary.alerts.isEmpty {
@@ -104,6 +109,7 @@ struct JourneyDetailView: View {
     private func update() async {
         do {
             itinerary = try await search.client.refresh(itinerary)
+            tracker.apply(itinerary)
             updatedAt = .now
             updateFailed = false
         } catch {

@@ -1,8 +1,7 @@
 import Foundation
+import NahWegKit
 
 extension Date {
-    var clock: String { formatted(date: .omitted, time: .shortened) }
-
     /// "12:57 Uhr, in 19 Min."
     func departureText(at now: Date) -> String {
         let seconds = Int(timeIntervalSince(now))

@@ -12,6 +12,7 @@
 
 /* Begin PBXFileReference section */
 		C0DE00000000000000000001 /* NahWeg.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NahWeg.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000002 /* NahWeg-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "NahWeg-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -38,6 +39,7 @@
 			isa = PBXGroup;
 			children = (
 				C0DE00000000000000000010 /* NahWeg */,
+				C0DE00000000000000000002 /* NahWeg-Info.plist */,
 				C0DE00000000000000000031 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -205,6 +207,7 @@
 				DEVELOPMENT_TEAM = 6W3CCK25TZ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "NahWeg-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = NahWeg;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
@@ -236,6 +239,7 @@
 				DEVELOPMENT_TEAM = 6W3CCK25TZ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "NahWeg-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = NahWeg;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";

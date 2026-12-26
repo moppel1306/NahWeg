@@ -23,7 +23,7 @@ public enum JourneyProblem: Hashable, Sendable {
     }
 }
 
-public struct ServiceAlert: Decodable, Hashable, Sendable {
+public struct ServiceAlert: Codable, Hashable, Sendable {
     let headerText: String
     let descriptionText: String
 
