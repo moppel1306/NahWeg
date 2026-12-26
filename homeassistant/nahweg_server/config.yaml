@@ -3,7 +3,7 @@ version: "0.1.0"
 slug: nahweg_server
 description: Meldet Verspätungen und Gleiswechsel per Push an die NahWeg-App
 url: https://github.com/moppel1306/NahWeg/tree/main/Server
-image: ghcr.io/moppel1306/nahweg-server
+image: ghcr.io/moppel1306/nahweg-push
 arch:
   - amd64
 init: false

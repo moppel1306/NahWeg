@@ -11,7 +11,7 @@ App ab dem nächsten Öffnen wieder selbst.
 ### Mit Home Assistant
 
 Voraussetzungen: Home Assistant OS auf einem 64-Bit-PC (amd64) und Fernzugriff über HTTPS, zum Beispiel über Home
-Assistant Cloud. Dieses Repository und das Paket `nahweg-server` auf GitHub müssen öffentlich sein.
+Assistant Cloud. Dieses Repository und das Paket `nahweg-push` auf GitHub müssen öffentlich sein.
 
 1. **Einstellungen → Apps → App-Store → ⋮ → Repositorys**: `https://github.com/moppel1306/NahWeg` hinzufügen.
 2. **NahWeg-Server** installieren und starten. **Beim Booten starten** und **Watchdog** einschalten.

@@ -23,7 +23,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(sed -n 's/^version: "\(.*\)"$/\1/p' homeassistant/nahweg_server/config.yaml)
-          image=ghcr.io/moppel1306/nahweg-server
+          image=ghcr.io/moppel1306/nahweg-push
           docker build -f Server/Dockerfile --target homeassistant --build-arg VERSION="$version" \
             -t "$image:$version" -t "$image:latest" .
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
