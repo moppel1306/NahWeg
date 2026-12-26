@@ -60,6 +60,26 @@ public struct PushServerClient: Sendable {
         try await send("DELETE", id: id, body: nil)
     }
 
+    /// Prüft die Adresse. Liefert, ob der Server schon über Apple verschicken kann.
+    public func check() async throws -> Bool {
+        let request = URLRequest(url: baseURL.appendingPathComponent("health"), timeoutInterval: 15)
+        let (data, status) = try await transport(request)
+        guard status == 200 else { throw TransitError.server(status: status) }
+        let text = String(decoding: data, as: UTF8.self)
+        guard text.hasPrefix("ok") else { throw TransitError.unreadableResponse }
+        return text == "ok"
+    }
+
+    /// Ergänzt "https://" und lehnt unverschlüsselte Adressen ab.
+    public static func address(from text: String) -> URL? {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.contains("://") { text = "https://" + text }
+        while text.hasSuffix("/") { text.removeLast() }
+        guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.host?.contains(".") == true
+        else { return nil }
+        return url
+    }
+
     private func send(_ method: String, id: UUID, body: Data?) async throws {
         var request = URLRequest(
             url: baseURL.appendingPathComponent("v1/journeys/\(id.uuidString)"), timeoutInterval: 20)

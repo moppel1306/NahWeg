@@ -1,0 +1,18 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Macht die App „NahWeg-Server“ für dein iPhone erreichbar. Sie muss dafür schon laufen.",
+        "data": {
+          "url": "Interne Adresse"
+        },
+        "data_description": {
+          "url": "Die Vorgabe passt, wenn die App aus dem NahWeg-Repository stammt."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Der Server antwortet nicht. Läuft die App „NahWeg-Server“?"
+    }
+  }
+}

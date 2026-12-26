@@ -269,6 +269,24 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertEqual(date("2026-07-01T22:30:00Z").clock, "00:30")
     }
 
+    func testPushServerAddress() async throws {
+        func address(_ text: String) -> String? { PushServerClient.address(from: text)?.absoluteString }
+        XCTAssertEqual(address(" ha.example.org/api/nahweg/ "), "https://ha.example.org/api/nahweg")
+        XCTAssertEqual(address("https://push.example.org"), "https://push.example.org")
+        XCTAssertNil(address("http://push.example.org"))
+        XCTAssertNil(address(""))
+
+        func check(_ text: String, status: Int = 200) async throws -> Bool {
+            try await PushServerClient(baseURL: URL(string: "https://x.y")!) { _ in (Data(text.utf8), status) }.check()
+        }
+        let ready = try await check("ok"), waiting = try await check("ok, ohne Apple-Schlüssel")
+        XCTAssertTrue(ready)
+        XCTAssertFalse(waiting)
+        for (text, status) in [("<html>", 200), ("", 502)] {
+            do { _ = try await check(text, status: status); XCTFail("Fehler erwartet") } catch {}
+        }
+    }
+
     func testPushRegistration() async throws {
         let trip = try await journey([live("RE1", ("08:20", "08:40"), ("08:20", "08:40"))])
         let now = date("2026-12-27T07:00:00Z")

@@ -1,0 +1,18 @@
+name: NahWeg-Server
+version: "0.1.0"
+slug: nahweg_server
+description: Meldet Verspätungen und Gleiswechsel per Push an die NahWeg-App
+url: https://github.com/moppel1306/NahWeg/tree/main/Server
+image: ghcr.io/moppel1306/nahweg-server
+arch:
+  - amd64
+init: false
+startup: services
+options:
+  apns_team_id: ""
+  apns_key_id: ""
+  apns_key: ""
+schema:
+  apns_team_id: str
+  apns_key_id: str
+  apns_key: password

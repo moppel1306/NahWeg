@@ -128,6 +128,21 @@ final class ServerTests: XCTestCase {
         await expect(0)
     }
 
+    func testSettingsFromHomeAssistant() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let key = P256.Signing.PrivateKey()
+        for pem in [key.pemRepresentation, key.pemRepresentation.replacingOccurrences(of: "\n", with: " ")] {
+            XCTAssertEqual(try Server.signingKey(pem).rawRepresentation, key.rawRepresentation)
+        }
+        XCTAssertThrowsError(try Server.signingKey("kaputt"))
+
+        let file = folder.appending(path: "options.json")
+        try Data(#"{"apns_team_id":"","apns_key_id":"","apns_key":""}"#.utf8).write(to: file)
+        XCTAssertNil(try Server.appleSender(Server.settings(["DATA_DIR": folder.path])))
+        try Data(#"{"apns_team_id":"","apns_key_id":"K","apns_key":"x"}"#.utf8).write(to: file)
+        XCTAssertThrowsError(try Server.appleSender(Server.settings(["DATA_DIR": folder.path])))
+    }
+
     func testPollingInterval() throws {
         let journey = try registration().journey
         func interval(hoursBefore hours: Double) -> TimeInterval {

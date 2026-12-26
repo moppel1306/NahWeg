@@ -1,0 +1,31 @@
+# Baut das Abbild für die Home-Assistant-App. Neue Version: "version" in
+# homeassistant/nahweg_server/config.yaml erhöhen.
+name: Server-Abbild
+
+on:
+  push:
+    branches: [main]
+    paths: [homeassistant/nahweg_server/config.yaml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abbild bauen und hochladen
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(sed -n 's/^version: "\(.*\)"$/\1/p' homeassistant/nahweg_server/config.yaml)
+          image=ghcr.io/moppel1306/nahweg-server
+          docker build -f Server/Dockerfile --target homeassistant --build-arg VERSION="$version" \
+            -t "$image:$version" -t "$image:latest" .
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image:$version"
+          docker push "$image:latest"

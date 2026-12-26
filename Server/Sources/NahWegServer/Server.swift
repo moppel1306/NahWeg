@@ -8,7 +8,7 @@ import ServiceLifecycle
 @main
 struct Server {
     static func main() async throws {
-        let environment = ProcessInfo.processInfo.environment
+        let environment = settings(ProcessInfo.processInfo.environment)
         let logger = Logger(label: "nahweg")
 
         let apple = try appleSender(environment)
@@ -33,16 +33,36 @@ struct Server {
         try await app.runService()
     }
 
+    /// Als Home-Assistant-App stehen die Einstellungen aus der Oberfläche in `options.json`.
+    static func settings(_ environment: [String: String]) -> [String: String] {
+        let file = URL(fileURLWithPath: environment["DATA_DIR"] ?? "data").appendingPathComponent("options.json")
+        guard let data = try? Data(contentsOf: file),
+              let options = try? JSONDecoder().decode([String: String].self, from: data)
+        else { return environment }
+        return options.reduce(into: environment) { $0[$1.key.uppercased()] = $1.value }
+    }
+
+    /// Der Schlüssel kommt als Datei oder als Text, in dem Zeilenumbrüche fehlen dürfen.
+    static func signingKey(_ text: String) throws -> P256.Signing.PrivateKey {
+        let base64 = text
+            .replacingOccurrences(of: "-----(BEGIN|END) PRIVATE KEY-----", with: "", options: .regularExpression)
+            .filter { !$0.isWhitespace }
+        guard let data = Data(base64Encoded: base64), let key = try? P256.Signing.PrivateKey(derRepresentation: data)
+        else { throw ConfigurationError(description: "Der Apple-Schlüssel ist unvollständig oder beschädigt.") }
+        return key
+    }
+
     /// `nil`, solange kein Schlüssel hinterlegt ist. Unvollständige Angaben sind ein Fehler.
     static func appleSender(_ environment: [String: String]) throws -> AppleSender? {
         func value(_ name: String) -> String? { environment[name].flatMap { $0.isEmpty ? nil : $0 } }
 
         guard let keyID = value("APNS_KEY_ID") else { return nil }
-        guard let teamID = value("APNS_TEAM_ID"), let keyFile = value("APNS_KEY_FILE") else {
-            throw ConfigurationError(description: "Zu APNS_KEY_ID fehlen APNS_TEAM_ID oder APNS_KEY_FILE.")
+        let key = try value("APNS_KEY") ?? value("APNS_KEY_FILE").map { try String(contentsOfFile: $0, encoding: .utf8) }
+        guard let teamID = value("APNS_TEAM_ID"), let key else {
+            throw ConfigurationError(description: "Zur Schlüssel-ID fehlt die Team-ID oder der Schlüssel.")
         }
         return AppleSender(
-            key: try .init(pemRepresentation: String(contentsOfFile: keyFile, encoding: .utf8)),
+            key: try signingKey(key),
             keyID: keyID, teamID: teamID,
             topic: value("APNS_TOPIC") ?? "io.github.moppel1306.NahWeg")
     }

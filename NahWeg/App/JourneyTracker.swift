@@ -22,10 +22,12 @@ final class JourneyTracker {
     /// Der Server meldet Änderungen; die App schweigt dann, sonst käme alles doppelt.
     var isPushActive: Bool { push.isActive }
 
+    /// Eigener Push-Server, siehe Server/README.md. `nil` schaltet Push ab.
+    var pushServer: URL? { push.server }
+
     private let client = TransitClient(userAgent: AppConfig.userAgent)
     private let file = LocalFile<TrackedJourney>(url: LocalFile<TrackedJourney>.defaultURL("Begleitung.json"))
     private let pushFile = LocalFile<PushState>(url: LocalFile<PushState>.defaultURL("Push.json"))
-    private let pushServer = AppConfig.pushServer.map { PushServerClient(baseURL: $0) }
     private var deviceToken: String?
     private var pushSync: Task<Void, Never>?
     private let presenter = NotificationPresenter()
@@ -108,10 +110,22 @@ final class JourneyTracker {
 
     /// Bringt den Server auf den Stand der App, ein Abgleich nach dem anderen.
     private func syncPush() {
-        guard let pushServer else { return }
         pushSync = Task { [previous = pushSync] in
             await previous?.value
-            await sync(with: pushServer)
+            if let server = push.server { await sync(with: PushServerClient(baseURL: server)) }
+        }
+    }
+
+    func setPushServer(_ url: URL?) {
+        pushSync = Task { [previous = pushSync] in
+            await previous?.value
+            guard url != push.server else { return }
+            if let old = push.server, push.mayBeRegistered {
+                try? await PushServerClient(baseURL: old).unregister(id: push.id)
+            }
+            push = PushState(server: url)
+            pushFile.save(push)
+            if let url { await sync(with: PushServerClient(baseURL: url)) }
         }
     }
 
@@ -128,7 +142,8 @@ final class JourneyTracker {
                 try await server.register(
                     PushRegistration(deviceToken: deviceToken, sandbox: Self.usesSandbox, journey: journey),
                     id: push.id)
-                push.isActive = true
+                // Ohne Apple-Schlüssel verschickt der Server nichts, dann meldet weiter die App.
+                push.isActive = try await server.check()
             } else if push.mayBeRegistered {
                 push.isActive = false
                 try await server.unregister(id: push.id)
@@ -181,6 +196,7 @@ final class JourneyTracker {
 }
 
 private struct PushState: Codable {
+    var server: URL?
     var id = UUID()
     var mayBeRegistered = false
     var isActive = false

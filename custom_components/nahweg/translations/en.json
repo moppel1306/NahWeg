@@ -1,0 +1,18 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Makes the “NahWeg-Server” app reachable for your iPhone. It has to be running already.",
+        "data": {
+          "url": "Internal address"
+        },
+        "data_description": {
+          "url": "The default fits if the app was installed from the NahWeg repository."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The server does not respond. Is the “NahWeg-Server” app running?"
+    }
+  }
+}

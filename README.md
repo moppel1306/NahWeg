@@ -34,6 +34,7 @@ Voraussetzungen: ein Mac mit **Xcode 26 oder neuer** und ein iPhone mit **iOS 26
 | `NahWeg/` | Oberfläche (SwiftUI) |
 | `NahWegKit/` | Fahrplanabfrage, Ticketregeln und Sortierung, mit Tests |
 | `Server/` | Push-Server, nutzt dieselbe Logik aus `NahWegKit` |
+| `homeassistant/`, `custom_components/` | Push-Server als Home-Assistant-App samt Weiterleitung |
 | `Design/` | App-Icon als SVG |
 
 Tests: `cd NahWegKit && swift test`, ebenso in `Server/`

@@ -1,0 +1,10 @@
+configuration:
+  apns_team_id:
+    name: Apple Team-ID
+    description: Steht im Entwicklerkonto unter „Membership“. Ohne Apple-Zugang alles leer lassen.
+  apns_key_id:
+    name: Schlüssel-ID
+    description: Steht im Entwicklerkonto beim Schlüssel.
+  apns_key:
+    name: Apple-Schlüssel
+    description: Der ganze Inhalt der .p8-Datei. Zeilenumbrüche dürfen fehlen.

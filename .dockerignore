@@ -2,5 +2,6 @@
 !NahWegKit
 !Server
 **/.build
+Server/*.md
 **/*.p8
 **/.env

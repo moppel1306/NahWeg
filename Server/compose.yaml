@@ -3,6 +3,7 @@ services:
     build:
       context: ..
       dockerfile: Server/Dockerfile
+      target: server
     restart: unless-stopped
     environment:
       APNS_TEAM_ID: ${APNS_TEAM_ID:-}
