@@ -22,8 +22,8 @@ public struct Mode: RawRepresentable, Codable, Hashable, Sendable {
 }
 
 /// Treffer der Ortssuche.
-public struct Location: Decodable, Hashable, Identifiable, Sendable {
-    public struct Area: Decodable, Hashable, Sendable {
+public struct Location: Codable, Hashable, Identifiable, Sendable {
+    public struct Area: Codable, Hashable, Sendable {
         public let name: String
         public let isDefault: Bool?
         enum CodingKeys: String, CodingKey { case name, isDefault = "default" }
@@ -51,6 +51,13 @@ public struct Location: Decodable, Hashable, Identifiable, Sendable {
         return Location(
             type: "COORDINATE", placeID: "", name: "", lat: rounded(lat), lon: rounded(lon),
             street: nil, houseNumber: nil, country: nil, areas: nil)
+    }
+
+    /// Dieselbe Stelle, aber per Koordinate statt per Haltestellen-ID gesucht.
+    var asPoint: Location {
+        Location(
+            type: "PLACE", placeID: "", name: name, lat: lat, lon: lon,
+            street: street, houseNumber: houseNumber, country: country, areas: areas)
     }
 
     public var id: String { "\(type)|\(placeID)|\(lat),\(lon)" }

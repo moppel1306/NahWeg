@@ -46,9 +46,6 @@ public extension Place {
     }
 
     internal func meters(to other: Place) -> Double {
-        let metersPerDegree = 111_200.0
-        return hypot(
-            (lat - other.lat) * metersPerDegree,
-            (lon - other.lon) * metersPerDegree * cos(lat * .pi / 180))
+        distanceInMeters(lat, lon, other.lat, other.lon)
     }
 }

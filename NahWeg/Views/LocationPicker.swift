@@ -5,7 +5,7 @@ import SwiftUI
 struct LocationPicker: View {
     let title: String
     let offersCurrentPosition: Bool
-    let onSelect: (JourneySearch.Endpoint) -> Void
+    let onSelect: (Endpoint) -> Void
 
     @Environment(JourneySearch.self) private var search
     @Environment(\.dismiss) private var dismiss
@@ -57,7 +57,7 @@ struct LocationPicker: View {
         }
     }
 
-    private func select(_ endpoint: JourneySearch.Endpoint) {
+    private func select(_ endpoint: Endpoint) {
         onSelect(endpoint)
         dismiss()
     }

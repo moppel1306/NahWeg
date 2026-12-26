@@ -70,6 +70,17 @@ struct ResultsView: View {
         }
         .navigationTitle(search.to.map { "Nach \($0.title)" } ?? "Verbindungen")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let from = search.from, let to = search.to {
+                let isFavorite = search.favorites.contains(from: from, to: to)
+                Button(
+                    isFavorite ? "Aus Lieblingsstrecken entfernen" : "Als Lieblingsstrecke speichern",
+                    systemImage: isFavorite ? "star.fill" : "star"
+                ) {
+                    search.favorites.toggle(from: from, to: to)
+                }
+            }
+        }
         .refreshable { await search.search() }
         // Nicht `.task`: das liefe bei der Rückkehr aus den Details erneut.
         .onFirstAppear { await search.search() }

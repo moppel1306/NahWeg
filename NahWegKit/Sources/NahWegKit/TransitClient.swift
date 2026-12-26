@@ -10,6 +10,10 @@ public enum TravelTime: Hashable, Sendable {
 
 public struct JourneyPage: Sendable {
     public let itineraries: [Itinerary]
+    /// Verwendeter Start und Ziel. Weicht von der Anfrage ab, wenn die ID einer
+    /// Haltestelle veraltet war und neu ermittelt wurde.
+    public let from: Location
+    public let to: Location
     /// Für spätere Abfahrten bzw. frühere Ankünfte; `nil`, wenn es nichts mehr gibt.
     public let cursor: String?
 }
@@ -49,11 +53,11 @@ public struct TransitClient: Sendable {
         self.transport = transport
     }
 
-    public func searchLocations(_ text: String) async throws -> [Location] {
+    public func searchLocations(_ text: String, near: Location? = nil) async throws -> [Location] {
         let matches: [Location] = try await get("v1/geocode", [
             ("text", text),
             ("language", "de"),
-            ("place", "51.2,10.4"), // Mitte Deutschlands
+            ("place", near.map { "\($0.lat),\($0.lon)" } ?? "51.2,10.4"), // sonst Mitte Deutschlands
         ])
         // `country` fehlt bei manchen Haltestellen; dann entscheidet die Lage.
         // Dieselbe Adresse kommt oft mehrfach (je Hauseingang); für den Nutzer ist das ein Treffer.
@@ -61,13 +65,38 @@ public struct TransitClient: Sendable {
         return matches.filter {
             let inGermany = $0.country.map { $0.uppercased() == "DE" }
                 ?? GermanyBorder.contains(lat: $0.lat, lon: $0.lon)
-            return inGermany && seen.insert([$0.type, $0.title, $0.subtitle]).inserted
+            return inGermany && ($0.type != "ADDRESS" || seen.insert([$0.type, $0.title, $0.subtitle]).inserted)
         }
     }
 
     /// Verbindungen, die vollständig mit dem Deutschlandticket fahrbar sind.
+    ///
+    /// Haltestellen-IDs ändern sich mit den Fahrplandaten. Kennt der Server eine
+    /// gespeicherte ID nicht mehr, wird die Haltestelle einmal neu gesucht.
     public func journeys(
         from: Location, to: Location, time: TravelTime, cursor: String? = nil
+    ) async throws -> JourneyPage {
+        do {
+            return try await fetchJourneys(from: from, to: to, time: time, cursor: cursor)
+        } catch TransitError.server(status: 404) where cursor == nil && (from.isStop || to.isStop) {
+            return try await fetchJourneys(from: refreshed(from), to: refreshed(to), time: time, cursor: nil)
+        }
+    }
+
+    private func refreshed(_ location: Location) async throws -> Location {
+        guard location.isStop else { return location }
+        func distance(_ other: Location) -> Double {
+            distanceInMeters(other.lat, other.lon, location.lat, location.lon)
+        }
+        let stops = try await searchLocations(location.name, near: location).filter(\.isStop)
+        // Der Name kann abweichen ("Hbf" statt "Hauptbahnhof"), dann muss die Lage passen.
+        return stops.first { $0.name == location.name && distance($0) < 500 }
+            ?? stops.first { distance($0) < 200 }
+            ?? location.asPoint
+    }
+
+    private func fetchJourneys(
+        from: Location, to: Location, time: TravelTime, cursor: String?
     ) async throws -> JourneyPage {
         let date: Date
         let arriveBy: Bool
@@ -100,6 +129,8 @@ public struct TransitClient: Sendable {
         let next = arriveBy ? response.previousPageCursor : response.nextPageCursor
         return JourneyPage(
             itineraries: usable.removingDuplicates(),
+            from: from,
+            to: to,
             cursor: next.flatMap { $0.isEmpty ? nil : $0 }
         )
     }

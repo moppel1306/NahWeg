@@ -10,19 +10,6 @@ final class JourneySearch {
         case now = "Jetzt", departure = "Abfahrt", arrival = "Ankunft"
     }
 
-    enum Endpoint: Hashable {
-        case place(Location)
-        /// Wird erst bei der Suche bestimmt, damit er dann aktuell ist.
-        case currentPosition
-
-        var title: String {
-            switch self {
-            case .place(let location): location.title
-            case .currentPosition: "Aktueller Standort"
-            }
-        }
-    }
-
     enum Phase: Equatable {
         case locating, loading, loaded
         case failed(String, fixInSettings: Bool)
@@ -45,6 +32,7 @@ final class JourneySearch {
     /// Verhindert, dass eine überholte Antwort neuere Ergebnisse überschreibt.
     private var generation = 0
 
+    let favorites = FavoriteRoutes()
     let client = TransitClient(userAgent: AppConfig.userAgent)
 
     var canSearch: Bool { from != nil && to != nil && from != to }
@@ -67,7 +55,6 @@ final class JourneySearch {
         do {
             let places = (from: try await locate(from), to: try await locate(to))
             guard current == generation else { return }
-            activePlaces = places
             activeTime = chosenTime()
             phase = .loading
 
@@ -75,6 +62,8 @@ final class JourneySearch {
             guard current == generation else { return }
             found = page.itineraries
             cursor = page.cursor
+            activePlaces = (page.from, page.to)
+            adoptRefreshedStops(old: places, new: (page.from, page.to))
             phase = .loaded
         } catch is CancellationError {
             return
@@ -83,6 +72,14 @@ final class JourneySearch {
             let fixInSettings = (error as? PositionError)?.isFixedInSettings ?? false
             phase = .failed(error.localizedDescription, fixInSettings: fixInSettings)
         }
+    }
+
+    /// Merkt sich neu ermittelte Haltestellen, damit die nächste Suche direkt klappt.
+    private func adoptRefreshedStops(old: (from: Location, to: Location), new: (from: Location, to: Location)) {
+        if from == .place(old.from) { from = .place(new.from) }
+        if to == .place(old.to) { to = .place(new.to) }
+        favorites.replace(old.from, with: new.from)
+        favorites.replace(old.to, with: new.to)
     }
 
     private func locate(_ endpoint: Endpoint) async throws -> Location {

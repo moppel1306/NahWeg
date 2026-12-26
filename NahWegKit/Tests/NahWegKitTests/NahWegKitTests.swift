@@ -209,6 +209,62 @@ final class NahWegKitTests: XCTestCase {
             "https://maps.apple.com/?daddr=53.553,10.006&dirflg=w")
     }
 
+    // MARK: Lieblingsstrecken
+
+    private func stop(_ id: String, _ name: String, lat: Double = 53.5) -> String {
+        #"{"type":"STOP","id":"\#(id)","name":"\#(name)","lat":\#(lat),"lon":10,"country":"DE"}"#
+    }
+
+    private func decodeStop(_ id: String, _ name: String, lat: Double = 53.5) throws -> Location {
+        try JSONDecoder().decode(Location.self, from: Data(stop(id, name, lat: lat).utf8))
+    }
+
+    @MainActor
+    func testFavoritesArePersisted() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID())/f.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let a = Endpoint.place(try decodeStop("1", "A")), b = Endpoint.place(try decodeStop("2", "B"))
+
+        let store = FavoriteRoutes(file: file)
+        store.toggle(from: .currentPosition, to: a)
+        store.toggle(from: a, to: b)
+        store.toggle(from: b, to: a)
+        store.move(from: 0, to: 3)
+        XCTAssertEqual(FavoriteRoutes(file: file).routes, store.routes)
+        XCTAssertEqual(store.routes.map(\.from.title), ["A", "B", "Aktueller Standort"])
+
+        // Gleiche Haltestelle mit neuer ID gilt als gespeichert, der Rückweg ist eigenständig.
+        let newA = try decodeStop("neu", "A", lat: 53.5005)
+        XCTAssertTrue(store.contains(from: .place(newA), to: b))
+        XCTAssertFalse(store.contains(from: a, to: .currentPosition))
+        store.toggle(from: .place(newA), to: b)
+        XCTAssertEqual(store.routes.count, 2)
+
+        store.replace(try decodeStop("1", "A"), with: newA)
+        XCTAssertEqual(FavoriteRoutes(file: file).routes.map(\.to), [.place(newA), .place(newA)])
+        store.remove(store.routes[0])
+        XCTAssertEqual(FavoriteRoutes(file: file).routes.count, 1)
+    }
+
+    func testOutdatedStopIsLookedUpAgain() async throws {
+        let empty = plan([])
+        let found = "[" + [stop("falsch", "A", lat: 48), stop("neu", "A", lat: 53.501)].joined(separator: ",") + "]"
+        let api = TransitClient(userAgent: "t") { request in
+            let url = request.url!.absoluteString
+            if url.contains("geocode") { return (Data((url.contains("text=A") ? found : "[]").utf8), 200) }
+            return url.contains("=alt") ? (Data(), 404) : (Data(empty.utf8), 200)
+        }
+        let page = try await api.journeys(
+            from: decodeStop("alt1", "A"), to: decodeStop("alt2", "Weg"), time: .departure(.now))
+        XCTAssertEqual(page.from.queryValue, "neu")
+        XCTAssertEqual(page.to.queryValue, "53.5,10.0") // nicht mehr auffindbar: per Koordinate
+        XCTAssertEqual(page.to.title, "Weg")
+
+        let renamed = try await api.journeys(
+            from: decodeStop("alt1", "A Hauptbahnhof"), to: decodeStop("2", "B"), time: .departure(.now))
+        XCTAssertEqual(renamed.from.queryValue, "neu")
+    }
+
     func testErrors() async throws {
         for (body, status, expected) in [
             ("", 429, TransitError.rateLimited), ("", 500, .server(status: 500)), ("<html>", 200, .unreadableResponse),

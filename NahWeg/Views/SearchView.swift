@@ -56,6 +56,10 @@ struct SearchView: View {
                 } footer: {
                     Text("Nur Nah- und Regionalverkehr, ohne ICE, IC, EC, FlixTrain und Fernbus.")
                 }
+
+                if !search.favorites.routes.isEmpty {
+                    favoritesSection
+                }
             }
             .navigationTitle("NahWeg")
             .toolbar {
@@ -71,7 +75,46 @@ struct SearchView: View {
         }
     }
 
-    private func placeButton(_ field: Field, place: JourneySearch.Endpoint?) -> some View {
+    private var favoritesSection: some View {
+        Section("Lieblingsstrecken") {
+            ForEach(search.favorites.routes) { route in
+                Button {
+                    open(from: route.from, to: route.to)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(route.from.title)
+                        Label(route.to.title, systemImage: "arrow.turn.down.right")
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .swipeActions(edge: .leading) {
+                    Button("Rückweg", systemImage: "arrow.uturn.backward") {
+                        open(from: route.to, to: route.from)
+                    }
+                    .tint(.accentColor)
+                }
+                .swipeActions(edge: .trailing) {
+                    Button("Löschen", systemImage: "trash", role: .destructive) {
+                        search.favorites.remove(route)
+                    }
+                }
+            }
+            .onMove { source, destination in
+                if let index = source.first { search.favorites.move(from: index, to: destination) }
+            }
+        }
+    }
+
+    private func open(from: Endpoint, to: Endpoint) {
+        search.from = from
+        search.to = to
+        showsResults = true
+    }
+
+    private func placeButton(_ field: Field, place: Endpoint?) -> some View {
         Button {
             editing = field
         } label: {
