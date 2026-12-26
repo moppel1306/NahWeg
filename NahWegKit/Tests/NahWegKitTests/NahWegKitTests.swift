@@ -400,6 +400,9 @@ final class NahWegKitTests: XCTestCase {
         // Außerhalb der Region bleiben die Nummern unverändert.
         XCTAssertEqual(try place("de-DELFI_de:05913:10:93:16", planned: "16").displayTrack, "16")
         XCTAssertEqual(try place("de-DELFI_de:08111:6115:1:101", planned: "101").displayTrack, "101")
+        XCTAssertNil(try place("de-DELFI_de:05711:5500:82:82", planned: "82", now: "82").displayTrack)
+        XCTAssertNil(try place("de-DELFI_de:05758:1380:71:76", planned: "76").displayTrack)
+        XCTAssertEqual(try place("de-DELFI_de:09162:6:40:82", planned: "82").displayTrack, "82")
         XCTAssertEqual(try place("de-DELFI_de:09162:1:1:91", planned: "91").displayTrack, "91")
         XCTAssertNil(try place("de-DELFI_de:09162:5:47:88", planned: "88", now: "8").formerTrack)
     }

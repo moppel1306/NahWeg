@@ -105,10 +105,16 @@ public extension Place {
         if text.isEmpty { return nil }
 
         // In Ostwestfalen-Lippe (Gemeindeschlüssel 057…) stehen Gleise als
-        // 91–99 in den Daten, vor Ort als 1–9. Andere Regionen liefern die
-        // echten Nummern, deshalb gilt die Umrechnung nur dort.
-        if stopId?.contains("de:057") == true, text.count == 2, text.first == "9", text.last != "0" {
-            return String(text.suffix(1))
+        // 91–99 in den Daten, vor Ort als 1–9. 71–79 (Bus) und 81–89
+        // (Stadtbahn) sind interne Kennungen; ob die zweite Ziffer dem Schild
+        // entspricht, ist nicht belegt, deshalb lieber keine Angabe. Andere
+        // Regionen liefern echte Nummern.
+        if stopId?.contains("de:057") == true, text.count == 2, text.last != "0" {
+            switch text.first {
+            case "9": return String(text.suffix(1))
+            case "7", "8": return nil
+            default: break
+            }
         }
         return text
     }

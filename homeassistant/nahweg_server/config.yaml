@@ -1,5 +1,5 @@
 name: NahWeg-Server
-version: "0.1.0"
+version: "0.1.1"
 slug: nahweg_server
 description: Meldet Verspätungen und Gleiswechsel per Push an die NahWeg-App
 url: https://github.com/moppel1306/NahWeg/tree/main/Server

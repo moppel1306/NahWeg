@@ -186,8 +186,16 @@ private struct TransitLegSection: View {
             }
             .textCase(nil)
         } footer: {
-            if !leg.realTime { Text("Planzeiten, noch keine Echtzeitdaten") }
+            VStack(alignment: .leading) {
+                if !leg.realTime { Text("Planzeiten, noch keine Echtzeitdaten") }
+                if isTrackMissing { Text("Gleis unbekannt, bitte auf die Anzeige am Bahnhof achten") }
+            }
         }
+    }
+
+    /// Manche Verkehrsunternehmen liefern für ihre Züge keine Gleise.
+    private var isTrackMissing: Bool {
+        [.regionalRail, .regionalFastRail, .suburban].contains(leg.mode) && leg.from.displayTrack == nil
     }
 
     private func stopRow(_ place: Place, time: Date, planned: Date) -> some View {
