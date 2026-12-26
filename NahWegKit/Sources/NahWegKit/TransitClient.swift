@@ -74,12 +74,12 @@ public struct TransitClient: Sendable {
     /// Haltestellen-IDs ändern sich mit den Fahrplandaten. Kennt der Server eine
     /// gespeicherte ID nicht mehr, wird die Haltestelle einmal neu gesucht.
     public func journeys(
-        from: Location, to: Location, time: TravelTime, cursor: String? = nil
+        from: Location, to: Location, time: TravelTime, radius: StartRadius = .standard, cursor: String? = nil
     ) async throws -> JourneyPage {
         do {
-            return try await fetchJourneys(from: from, to: to, time: time, cursor: cursor)
+            return try await fetchJourneys(from: from, to: to, time: time, radius: radius, cursor: cursor)
         } catch TransitError.server(status: 404) where cursor == nil && (from.isStop || to.isStop) {
-            return try await fetchJourneys(from: refreshed(from), to: refreshed(to), time: time, cursor: nil)
+            return try await fetchJourneys(from: refreshed(from), to: refreshed(to), time: time, radius: radius, cursor: nil)
         }
     }
 
@@ -96,7 +96,7 @@ public struct TransitClient: Sendable {
     }
 
     private func fetchJourneys(
-        from: Location, to: Location, time: TravelTime, cursor: String?
+        from: Location, to: Location, time: TravelTime, radius: StartRadius, cursor: String?
     ) async throws -> JourneyPage {
         let date: Date
         let arriveBy: Bool
@@ -111,6 +111,7 @@ public struct TransitClient: Sendable {
             ("time", ISO8601DateFormatter().string(from: date)),
             ("arriveBy", String(arriveBy)),
             ("transitModes", TicketRules.allowedModes.map(\.rawValue).joined(separator: ",")),
+            ("maxPreTransitTime", String(radius.maximumWalk(from: from))),
             ("numItineraries", "8"),
             ("searchWindow", "7200"),
             ("detailedLegs", "false"),

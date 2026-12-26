@@ -5,6 +5,16 @@ extension WaitLimit {
     var label: String { minutes.map { "\($0) Min." } ?? "unbegrenzt" }
 }
 
+extension StartRadius {
+    var label: String {
+        switch meters {
+        case 0: "nur Starthaltestelle"
+        case ..<1000: "\(meters) m"
+        default: "\(meters / 1000) km"
+        }
+    }
+}
+
 extension Date {
     /// "12:57 Uhr, in 19 Min."
     func departureText(at now: Date) -> String {

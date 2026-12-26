@@ -24,6 +24,10 @@ final class JourneySearch {
     var waitLimit: WaitLimit {
         didSet { waitLimitFile.save(waitLimit) }
     }
+    /// Bleibt gespeichert und gilt ab der nächsten Suche.
+    var startRadius: StartRadius {
+        didSet { startRadiusFile.save(startRadius) }
+    }
     /// Blendet lange Wartezeiten nur für die aktuelle Suche ein.
     var showsLongWaits = false
 
@@ -39,6 +43,7 @@ final class JourneySearch {
     private var generation = 0
 
     private let waitLimitFile = LocalFile<WaitLimit>(url: LocalFile<WaitLimit>.defaultURL("Wartezeit.json"))
+    private let startRadiusFile = LocalFile<StartRadius>(url: LocalFile<StartRadius>.defaultURL("Umkreis.json"))
     let favorites = FavoriteRoutes()
     let frequentPlaces = FrequentPlaces()
     let client = TransitClient(userAgent: AppConfig.userAgent)
@@ -55,6 +60,7 @@ final class JourneySearch {
 
     init() {
         waitLimit = waitLimitFile.load() ?? .standard
+        startRadius = startRadiusFile.load() ?? .standard
     }
 
     func swapPlaces() { (from, to) = (to, from) }
@@ -76,7 +82,8 @@ final class JourneySearch {
             activeTime = chosenTime()
             phase = .loading
 
-            let page = try await client.journeys(from: places.from, to: places.to, time: activeTime)
+            let page = try await client.journeys(
+                from: places.from, to: places.to, time: activeTime, radius: startRadius)
             guard current == generation else { return }
             found = page.itineraries
             cursor = page.cursor
@@ -125,7 +132,7 @@ final class JourneySearch {
         defer { isLoadingMore = false }
         do {
             let page = try await client.journeys(
-                from: places.from, to: places.to, time: activeTime, cursor: cursor)
+                from: places.from, to: places.to, time: activeTime, radius: startRadius, cursor: cursor)
             guard current == generation else { return }
             found = (found + page.itineraries).removingDuplicates()
             self.cursor = page.cursor

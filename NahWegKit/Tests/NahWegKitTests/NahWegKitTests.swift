@@ -264,6 +264,34 @@ final class NahWegKitTests: XCTestCase {
 
     // MARK: Mitteilungen
 
+    func testStartRadius() async throws {
+        func check(_ start: Location, meters: Int, cursor: String? = nil, expected: Int) async throws {
+            let done = expectation(description: "Anfrage")
+            let api = client(plan([])) { request in
+                let url = request.url!.absoluteString
+                XCTAssertTrue(url.contains("maxPreTransitTime=\(expected)&"), url)
+                done.fulfill()
+            }
+            _ = try await api.journeys(
+                from: start, to: location(), time: .departure(.now), radius: StartRadius(meters: meters), cursor: cursor)
+            await fulfillment(of: [done], timeout: 1)
+        }
+        try await check(location(), meters: 0, expected: 0)
+        try await check(location(type: "ADDRESS"), meters: 0, expected: 450)
+        try await check(location(), meters: 3000, expected: 2700)
+        try await check(location(), meters: 3000, cursor: "c", expected: 2700)
+        XCTAssertTrue(StartRadius.choices.contains(.standard))
+    }
+
+    func testWalkToFirstStop() async throws {
+        let train = live("RE1", ("08:20", "09:00"), ("08:20", "09:00"))
+        let near = try await search(plan([itinerary([transferWalk, train])])).itineraries[0]
+        let direct = try await search(plan([itinerary([train])])).itineraries[0]
+        XCTAssertEqual(near.walkToFirstStop?.stop, "Umstieg")
+        XCTAssertEqual(near.walkToFirstStop?.seconds, 300)
+        XCTAssertNil(direct.walkToFirstStop)
+    }
+
     func testWaitLimit() async throws {
         func trip(_ departure: String, walk: Bool = false) -> String {
             let first = live("RE1", ("08:00", "08:10"), ("08:00", "08:10"))

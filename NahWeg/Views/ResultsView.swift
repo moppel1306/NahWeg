@@ -146,6 +146,11 @@ private struct JourneyRow: View {
                 ? "Nur Fußweg"
                 : itinerary.transitLegs.map(\.shortLineName).joined(separator: " › "))
                 .font(.subheadline)
+            if let walk = itinerary.walkToFirstStop {
+                Label("\(walk.seconds.durationText) zu Fuß, ab \(walk.stop)", systemImage: "figure.walk")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             HStack {
                 if !itinerary.isWalkOnly {
                     Text(itinerary.transfers.transferText)
