@@ -16,7 +16,7 @@ Assistant Cloud. Dieses Repository und das Paket `nahweg-push` auf GitHub müsse
 1. **Einstellungen → Apps → App-Store → ⋮ → Repositorys**: `https://github.com/moppel1306/NahWeg` hinzufügen.
 2. **NahWeg-Server** installieren und starten. **Beim Booten starten** und **Watchdog** einschalten.
 3. Im Marketplace (HACS) dieselbe Adresse als benutzerdefiniertes Repository vom Typ **Integration** hinzufügen,
-   **NahWeg** herunterladen und Home Assistant neu starten.
+   **NahWeg** herunterladen. Home Assistant nur neu starten, falls der Marketplace es verlangt.
 4. **Einstellungen → Geräte & Dienste → Integration hinzufügen → NahWeg**, die vorgegebene Adresse bestätigen.
 
 Die Push-Adresse lautet dann `https://<adresse-von-home-assistant>/api/nahweg`. Unter `…/api/nahweg/health` antwortet
