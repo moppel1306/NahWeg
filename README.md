@@ -45,7 +45,6 @@ Die Daten kommen von [Transitous](https://transitous.org). Die [Nutzungsregeln](
 ## Vor der Veröffentlichung im App Store
 
 - [ ] Repository öffentlich stellen
-- [ ] `contactURL` setzen
 - [ ] Erwartete Nutzung mit Transitous abstimmen
 - [ ] Datenschutzerklärung veröffentlichen und die Angaben in App Store Connect ausfüllen
 
