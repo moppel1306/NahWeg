@@ -1,1 +1,52 @@
 # NahWeg
+
+iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit dem Deutschlandticket fahrbar ist.
+
+## Funktionen (Version 0.1)
+
+- Start und Ziel als Haltestelle, Adresse oder Ort
+- Suche ab jetzt, nach Abfahrt oder nach Ankunft
+- Nur Nah- und Regionalverkehr: RE, RB, S-Bahn, U-Bahn, Tram, Bus, Fähre
+- Sortierung nach Reisezeit, Ankunft (bzw. Abfahrt) oder Umstiegen
+- Details mit Gleisen, Zwischenhalten und Verspätungen, soweit Echtzeitdaten vorliegen
+- Hinweis „Ticket prüfen“ bei Fahrten über die Grenze, Fähren, Standseilbahnen und unbekannten Zuggattungen
+
+## Auf dem iPhone installieren
+
+Voraussetzungen: ein Mac mit **Xcode 26 oder neuer** und ein iPhone mit **iOS 26 oder neuer**.
+
+1. `NahWeg.xcodeproj` in Xcode öffnen.
+2. Falls Xcode danach fragt: unter **Signing & Capabilities** dein **Team** auswählen.
+3. iPhone oder Simulator als Ziel wählen und auf ▶︎ klicken.
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `NahWeg/` | Oberfläche (SwiftUI) |
+| `NahWegKit/` | Fahrplanabfrage, Ticketregeln und Sortierung, mit Tests |
+| `Design/` | App-Icon als SVG |
+
+Tests: `cd NahWegKit && swift test`
+
+Was als gültig zählt, steht in `NahWegKit/Sources/NahWegKit/TicketRules.swift`. Die Regel ist bewusst streng:
+Fernverkehr fällt immer heraus, auch auf Strecken mit einzelnen freigegebenen IC-Zügen.
+
+## Fahrplandaten
+
+Die Daten kommen von [Transitous](https://transitous.org). Die [Nutzungsregeln](https://transitous.org/api/) gelten auch für diese App:
+
+- Der gesamte Quellcode ist öffentlich und steht unter einer Open-Source-Lizenz.
+- Keine kommerzielle Nutzung: kein Verkaufspreis, keine Werbung, keine In-App-Käufe.
+- Jede Anfrage nennt App, Version und Kontakt (`contactURL` in `NahWeg/App/AppConfig.swift`).
+- Die Quellen sind in der App verlinkt.
+- Bei vielen Nutzern oder mehr als 720 Verbindungssuchen in 24 Stunden vorher mit Transitous abstimmen.
+
+## Vor der Veröffentlichung im App Store
+
+- [ ] Repository öffentlich stellen
+- [ ] `contactURL` setzen
+- [ ] Erwartete Nutzung mit Transitous abstimmen
+- [ ] Datenschutzerklärung veröffentlichen und die Angaben in App Store Connect ausfüllen
+
+Lizenz: [MIT](LICENSE). Grenzverlauf: Natural Earth (gemeinfrei).

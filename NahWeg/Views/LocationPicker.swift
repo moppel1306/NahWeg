@@ -1,0 +1,89 @@
+import NahWegKit
+import SwiftUI
+
+/// Sucht Haltestellen, Adressen und Orte während der Eingabe.
+struct LocationPicker: View {
+    let title: String
+    let onSelect: (Location) -> Void
+
+    @Environment(JourneySearch.self) private var search
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var results: [Location] = []
+    @State private var searchedTerm: String?
+    @State private var errorMessage: String?
+    @State private var isPresented = true
+
+    private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            List(results) { location in
+                Button {
+                    onSelect(location)
+                    dismiss()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text(location.title)
+                                .foregroundStyle(.primary)
+                            if let subtitle = location.subtitle {
+                                Text(subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: location.isStop ? "tram.fill" : "mappin.and.ellipse")
+                    }
+                }
+                .tint(.primary)
+            }
+            .overlay {
+                if let errorMessage {
+                    ContentUnavailableView(
+                        "Suche nicht möglich", systemImage: "wifi.exclamationmark", description: Text(errorMessage))
+                } else if results.isEmpty, let searchedTerm, searchedTerm == term {
+                    ContentUnavailableView.search(text: searchedTerm)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+            }
+            .searchable(
+                text: $query, isPresented: $isPresented,
+                placement: .navigationBarDrawer(displayMode: .always), prompt: "Haltestelle oder Adresse")
+            .autocorrectionDisabled()
+            .task(id: term) { await update() }
+        }
+    }
+
+    /// `task(id:)` bricht den vorigen Lauf bei jeder Eingabe ab; die kurze
+    /// Pause sorgt dafür, dass nicht jeder Buchstabe eine Anfrage auslöst.
+    private func update() async {
+        let term = self.term
+        errorMessage = nil
+        guard term.count >= 2 else {
+            results = []
+            searchedTerm = nil
+            return
+        }
+        do {
+            try await Task.sleep(for: .milliseconds(350))
+            let found = try await search.client.searchLocations(term)
+            try Task.checkCancellation()
+            results = found
+            searchedTerm = term
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            results = []
+            errorMessage = error.localizedDescription
+        }
+    }
+}

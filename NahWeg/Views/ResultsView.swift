@@ -1,0 +1,127 @@
+import NahWegKit
+import SwiftUI
+
+struct ResultsView: View {
+    @Environment(JourneySearch.self) private var search
+
+    var body: some View {
+        @Bindable var search = search
+
+        List {
+            if !search.results.isEmpty {
+                Picker("Sortierung", selection: $search.sort) {
+                    ForEach(JourneySort.allCases, id: \.self) { Text($0.label(arriveBy: search.arriveBy)) }
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+
+            ForEach(search.results) { itinerary in
+                NavigationLink {
+                    JourneyDetailView(itinerary: itinerary)
+                } label: {
+                    JourneyRow(itinerary: itinerary)
+                }
+            }
+
+            if search.phase == .loaded, search.canLoadMore {
+                Section {
+                    Button {
+                        Task { await search.loadMore() }
+                    } label: {
+                        if search.isLoadingMore {
+                            ProgressView()
+                        } else {
+                            Text(search.arriveBy ? "Frühere Verbindungen" : "Spätere Verbindungen")
+                        }
+                    }
+                    .disabled(search.isLoadingMore)
+                } footer: {
+                    if let error = search.loadMoreError { Text(error) }
+                }
+            }
+        }
+        .overlay {
+            switch search.phase {
+            case .loading:
+                ProgressView("Suche Verbindungen …")
+            case .failed(let message):
+                ContentUnavailableView {
+                    Label("Suche fehlgeschlagen", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(message)
+                } actions: {
+                    Button("Erneut versuchen") { Task { await search.search() } }
+                }
+            case .loaded where search.results.isEmpty:
+                ContentUnavailableView(
+                    "Keine Verbindung gefunden", systemImage: "tram",
+                    description: Text("In diesem Zeitraum gibt es keine Verbindung nur mit Nah- und Regionalverkehr."))
+            case .loaded:
+                EmptyView()
+            }
+        }
+        .navigationTitle(search.to.map { "Nach \($0.title)" } ?? "Verbindungen")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await search.search() }
+        // Nicht `.task`: das liefe bei der Rückkehr aus den Details erneut.
+        .onFirstAppear { await search.search() }
+    }
+}
+
+private struct FirstAppear: ViewModifier {
+    let action: () async -> Void
+    @State private var didAppear = false
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            guard !didAppear else { return }
+            didAppear = true
+            Task { await action() }
+        }
+    }
+}
+
+private extension View {
+    func onFirstAppear(_ action: @escaping () async -> Void) -> some View {
+        modifier(FirstAppear(action: action))
+    }
+}
+
+private struct JourneyRow: View {
+    let itinerary: Itinerary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(itinerary.startTime.clock) – \(itinerary.endTime.clock)")
+                    .font(.headline)
+                    .monospacedDigit()
+                Spacer()
+                Text(itinerary.duration.durationText)
+                    .font(.headline)
+            }
+            Text(itinerary.isWalkOnly
+                ? "Nur Fußweg"
+                : itinerary.transitLegs.map(\.shortLineName).joined(separator: " › "))
+                .font(.subheadline)
+            HStack {
+                if !itinerary.isWalkOnly {
+                    Text(itinerary.transfers.transferText)
+                }
+                if !Calendar.current.isDateInToday(itinerary.startTime) {
+                    Text(itinerary.startTime.formatted(.dateTime.weekday().day().month()))
+                }
+                Spacer()
+                if !TicketRules.hints(for: itinerary).isEmpty {
+                    Label("Ticket prüfen", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
+}

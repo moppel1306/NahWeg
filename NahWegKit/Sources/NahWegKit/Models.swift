@@ -1,0 +1,147 @@
+import Foundation
+
+/// Verkehrsmittel, wie MOTIS sie benennt. Ein String-Wrapper statt eines Enums,
+/// damit neue Werte der Schnittstelle das Einlesen nicht scheitern lassen.
+public struct Mode: RawRepresentable, Codable, Hashable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public static let walk = Mode(rawValue: "WALK")
+    public static let regionalRail = Mode(rawValue: "REGIONAL_RAIL")
+    public static let regionalFastRail = Mode(rawValue: "REGIONAL_FAST_RAIL")
+    public static let suburban = Mode(rawValue: "SUBURBAN")
+    public static let subway = Mode(rawValue: "SUBWAY")
+    public static let tram = Mode(rawValue: "TRAM")
+    public static let bus = Mode(rawValue: "BUS")
+    public static let ferry = Mode(rawValue: "FERRY")
+    public static let funicular = Mode(rawValue: "FUNICULAR")
+    public static let highspeedRail = Mode(rawValue: "HIGHSPEED_RAIL")
+    public static let longDistance = Mode(rawValue: "LONG_DISTANCE")
+    public static let nightRail = Mode(rawValue: "NIGHT_RAIL")
+    public static let coach = Mode(rawValue: "COACH")
+}
+
+/// Treffer der Ortssuche.
+public struct Location: Decodable, Hashable, Identifiable, Sendable {
+    public struct Area: Decodable, Hashable, Sendable {
+        public let name: String
+        public let isDefault: Bool?
+        enum CodingKeys: String, CodingKey { case name, isDefault = "default" }
+    }
+
+    public let type: String
+    /// Kennung der Schnittstelle; bei Adressen leer.
+    let placeID: String
+    public let name: String
+    public let lat: Double
+    public let lon: Double
+    public let street: String?
+    public let houseNumber: String?
+    public let country: String?
+    public let areas: [Area]?
+
+    enum CodingKeys: String, CodingKey {
+        case type, placeID = "id", name, lat, lon, street, houseNumber, country, areas
+    }
+
+    public var id: String { "\(type)|\(placeID)|\(lat),\(lon)" }
+
+    public var isStop: Bool { type == "STOP" }
+
+    /// Haltestellen werden per ID gesucht, Adressen und Orte per Koordinate.
+    public var queryValue: String { isStop ? placeID : "\(lat),\(lon)" }
+
+    public var title: String {
+        guard type == "ADDRESS", let street, !street.isEmpty else { return name }
+        return [street, houseNumber].compactMap { $0 }.joined(separator: " ")
+    }
+
+    public var subtitle: String? {
+        let area = areas?.first { $0.isDefault == true }?.name
+        return area == title ? nil : area
+    }
+}
+
+public struct Place: Decodable, Hashable, Sendable {
+    public let name: String
+    public let lat: Double
+    public let lon: Double
+    public let track: String?
+    public let scheduledTrack: String?
+    public let arrival: Date?
+    public let departure: Date?
+    public let cancelled: Bool?
+
+    public var displayTrack: String? { track ?? scheduledTrack }
+}
+
+public struct Leg: Decodable, Hashable, Sendable {
+    public let mode: Mode
+    public let from: Place
+    public let to: Place
+    /// Sekunden
+    public let duration: Int
+    public let startTime: Date
+    public let endTime: Date
+    public let scheduledStartTime: Date
+    public let scheduledEndTime: Date
+    public let realTime: Bool
+    public let cancelled: Bool?
+    public let headsign: String?
+    public let displayName: String?
+    public let routeShortName: String?
+    public let tripShortName: String?
+    public let agencyName: String?
+    public let intermediateStops: [Place]?
+
+    public var isWalk: Bool { mode == .walk }
+
+    public var lineName: String {
+        [displayName, routeShortName, tripShortName]
+            .compactMap { $0 }
+            .first { !$0.isEmpty } ?? "Linie"
+    }
+
+    /// "RE1 (4307)" -> "RE1", für die kompakte Übersicht
+    public var shortLineName: String {
+        lineName.replacingOccurrences(of: #"\s*\(\d+\)$"#, with: "", options: .regularExpression)
+    }
+
+    public var isCancelled: Bool {
+        cancelled == true || from.cancelled == true || to.cancelled == true
+    }
+
+    public var departureDelayMinutes: Int {
+        Int((startTime.timeIntervalSince(scheduledStartTime) / 60).rounded())
+    }
+
+    public var arrivalDelayMinutes: Int {
+        Int((endTime.timeIntervalSince(scheduledEndTime) / 60).rounded())
+    }
+}
+
+public struct Itinerary: Decodable, Hashable, Identifiable, Sendable {
+    /// Sekunden
+    public let duration: Int
+    public let startTime: Date
+    public let endTime: Date
+    public let transfers: Int
+    public let legs: [Leg]
+
+    /// Aus dem Inhalt gebildet: die ID der Schnittstelle gilt als experimentell.
+    public var id: String {
+        let lines = legs.filter { !$0.isWalk }.map { "\($0.lineName)@\($0.scheduledStartTime.timeIntervalSince1970)" }
+        return ([String(startTime.timeIntervalSince1970), String(endTime.timeIntervalSince1970)] + lines)
+            .joined(separator: "|")
+    }
+
+    public var transitLegs: [Leg] { legs.filter { !$0.isWalk } }
+    public var isWalkOnly: Bool { transitLegs.isEmpty }
+}
+
+struct PlanResponse: Decodable {
+    let itineraries: [Itinerary]
+    let direct: [Itinerary]?
+    let previousPageCursor: String?
+    let nextPageCursor: String?
+}

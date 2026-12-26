@@ -1,0 +1,209 @@
+import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+@testable import NahWegKit
+
+final class NahWegKitTests: XCTestCase {
+    private let hamburg = (53.553, 10.006)
+    private let berlin = (52.525, 13.369)
+
+    // MARK: Hilfen
+
+    private func leg(
+        _ mode: String, _ name: String, start: String = "2026-12-27T08:00:00Z", end: String = "2026-12-27T09:00:00Z",
+        agency: String = "DB Regio", to: (Double, Double)? = nil, cancelled: Bool = false
+    ) -> String {
+        let target = to ?? berlin
+        return """
+        {"mode":"\(mode)","displayName":"\(name)","agencyName":"\(agency)","duration":3600,"cancelled":\(cancelled),
+         "startTime":"\(start)","endTime":"\(end)","scheduledStartTime":"\(start)","scheduledEndTime":"\(end)",
+         "realTime":true,"scheduled":true,"legGeometry":{"points":"","precision":6,"length":0},
+         "from":{"name":"A","lat":\(hamburg.0),"lon":\(hamburg.1),"track":"5"},
+         "to":{"name":"Ziel","lat":\(target.0),"lon":\(target.1)}}
+        """
+    }
+
+    private func itinerary(
+        _ legs: [String], duration: Int = 3600, transfers: Int = 0,
+        start: String = "2026-12-27T08:00:00Z", end: String = "2026-12-27T09:00:00Z"
+    ) -> String {
+        """
+        {"id":"x","duration":\(duration),"startTime":"\(start)","endTime":"\(end)","transfers":\(transfers),
+         "legs":[\(legs.joined(separator: ","))]}
+        """
+    }
+
+    private func plan(_ itineraries: [String], direct: [String] = []) -> String {
+        """
+        {"itineraries":[\(itineraries.joined(separator: ","))],"direct":[\(direct.joined(separator: ","))],
+         "previousPageCursor":"zurueck","nextPageCursor":"weiter"}
+        """
+    }
+
+    private func client(_ body: String, status: Int = 200, onRequest: @escaping @Sendable (URLRequest) -> Void = { _ in }) -> TransitClient {
+        TransitClient(userAgent: "Test/1 (x)") { request in
+            onRequest(request)
+            return (Data(body.utf8), status)
+        }
+    }
+
+    private func location(type: String = "STOP", id: String = "de_1+2", lat: Double = 53.5, lon: Double = 10) throws -> Location {
+        try JSONDecoder().decode(Location.self, from: Data(
+            #"{"type":"\#(type)","id":"\#(id)","name":"N","lat":\#(lat),"lon":\#(lon),"tokens":[],"areas":[],"score":1}"#.utf8))
+    }
+
+    private func search(_ body: String, time: TravelTime? = nil) async throws -> JourneyPage {
+        try await client(body).journeys(
+            from: location(), to: location(), time: time ?? .departure(Date(timeIntervalSince1970: 0)))
+    }
+
+    private func date(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+
+    // MARK: Ticketregeln
+
+    func testLongDistanceIsRemovedEvenIfMislabelled() async throws {
+        let page = try await search(plan([
+            itinerary([leg("HIGHSPEED_RAIL", "ICE 703")]),
+            itinerary([leg("LONG_DISTANCE", "IC 2075")]),
+            itinerary([leg("COACH", "FlixBus 76")]),
+            itinerary([leg("REGIONAL_RAIL", "ICE703")]),
+            itinerary([leg("REGIONAL_RAIL", "X", agency: "FlixTrain-de")]),
+            itinerary([leg("REGIONAL_RAIL", "475", agency: "European Sleeper")]),
+            itinerary([leg("REGIONAL_RAIL", "RE 1"), leg("NIGHT_RAIL", "NJ 40")]),
+            itinerary([leg("EIN_NEUES_VERKEHRSMITTEL", "Z")]),
+        ]))
+        XCTAssertEqual(page.itineraries, [])
+    }
+
+    func testLocalTransportIsKept() async throws {
+        let names = [("REGIONAL_RAIL", "RE1"), ("REGIONAL_RAIL", "ME RB31"), ("SUBURBAN", "S1"),
+                     ("SUBWAY", "U3"), ("TRAM", "M10"), ("BUS", "EN 1")]
+        let page = try await search(plan(names.map { itinerary([leg($0.0, $0.1)]) }))
+        XCTAssertEqual(page.itineraries.count, names.count)
+    }
+
+    func testCancelledTripsAreRemoved() async throws {
+        let page = try await search(plan([itinerary([leg("REGIONAL_RAIL", "RE1", cancelled: true)])]))
+        XCTAssertTrue(page.itineraries.isEmpty)
+    }
+
+    func testHints() async throws {
+        let page = try await search(plan([
+            itinerary([leg("REGIONAL_RAIL", "S6", to: (47.378, 8.540))]), // Zürich
+            itinerary([leg("FERRY", "62")]),
+            itinerary([leg("REGIONAL_RAIL", "XYZ 1")]),
+            itinerary([leg("REGIONAL_RAIL", "RE1 (4307)")]),
+        ]))
+        XCTAssertEqual(page.itineraries.map { TicketRules.hints(for: $0) }, [[.abroad(stop: "Ziel")], [.ferry], [.unknownTrain(line: "XYZ 1")], []])
+        XCTAssertEqual(page.itineraries.last?.legs[0].shortLineName, "RE1")
+    }
+
+    func testBorder() {
+        let inside = [
+            "Hamburg": (53.553, 10.006), "Konstanz": (47.658, 9.177), "Westerland": (54.907, 8.311),
+            "Norderney": (53.705, 7.150), "Görlitz": (51.147, 14.979), "Aachen": (50.768, 6.091),
+            "Basel Bad": (47.567, 7.607), "Passau": (48.574, 13.451), "Garmisch": (47.491, 11.097),
+            "Binz": (54.403, 13.603), "Lindau-Insel": (47.544, 9.681), "Helgoland": (54.182, 7.889),
+        ]
+        for (name, p) in inside { XCTAssertTrue(GermanyBorder.contains(lat: p.0, lon: p.1), name) }
+        let outside = [
+            "Zürich": (47.378, 8.540), "Strasbourg": (48.585, 7.734), "Venlo": (51.364, 6.172),
+            "Innsbruck": (47.263, 11.401), "Schaffhausen": (47.698, 8.633), "Szczecin": (53.419, 14.550),
+        ]
+        for (name, p) in outside { XCTAssertFalse(GermanyBorder.contains(lat: p.0, lon: p.1), name) }
+    }
+
+    // MARK: Sortierung
+
+    func testRanking() async throws {
+        let page = try await search(plan([
+            itinerary([leg("BUS", "langsam")], duration: 9000, transfers: 0, end: "2026-12-27T10:00:00Z"),
+            itinerary([leg("BUS", "schnell")], duration: 5000, transfers: 3, end: "2026-12-27T12:00:00Z"),
+            itinerary([leg("BUS", "gleichschnell")], duration: 5000, transfers: 1, end: "2026-12-27T13:00:00Z"),
+        ]))
+        func names(_ o: JourneySort) -> [String] { page.itineraries.ranked(by: o).map { $0.legs[0].lineName } }
+        XCTAssertEqual(names(.fastest), ["gleichschnell", "schnell", "langsam"])
+        XCTAssertEqual(names(.time), ["langsam", "schnell", "gleichschnell"])
+        XCTAssertEqual(names(.fewestTransfers), ["langsam", "gleichschnell", "schnell"])
+    }
+
+    func testLatestDepartureFirstWhenSearchingByArrival() async throws {
+        let page = try await search(plan([
+            itinerary([leg("BUS", "früh")], start: "2026-12-27T06:00:00Z"),
+            itinerary([leg("BUS", "spät")], start: "2026-12-27T08:00:00Z"),
+        ]))
+        XCTAssertEqual(
+            page.itineraries.ranked(by: .time, arriveBy: true).map { $0.legs[0].lineName }, ["spät", "früh"])
+    }
+
+    // MARK: Schnittstelle
+
+    func testRequest() async throws {
+        let done = expectation(description: "Anfrage")
+        let api = client(plan([])) { request in
+            let url = request.url!.absoluteString
+            XCTAssertTrue(url.hasPrefix("https://api.transitous.org/api/v6/plan?"), url)
+            XCTAssertTrue(url.contains("fromPlace=de_1%2B2"), url)
+            XCTAssertTrue(url.contains("toPlace=50.5,8.25"), url)
+            XCTAssertTrue(url.contains("time=1970-01-01T00:00:00Z"), url)
+            XCTAssertTrue(url.contains("transitModes=REGIONAL_RAIL,SUBURBAN,SUBWAY,TRAM,BUS,FERRY,FUNICULAR"), url)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), "Test/1 (x)")
+            done.fulfill()
+        }
+        let page = try await api.journeys(
+            from: location(), to: location(type: "ADDRESS", lat: 50.5, lon: 8.25),
+            time: .departure(Date(timeIntervalSince1970: 0)))
+        XCTAssertEqual(page.cursor, "weiter")
+        await fulfillment(of: [done], timeout: 1)
+    }
+
+    func testArrivalSearchDropsLateArrivalsAndPagesBackwards() async throws {
+        let page = try await search(plan([
+            itinerary([leg("BUS", "ok")], end: "2026-12-27T09:00:00Z"),
+            itinerary([leg("BUS", "zu spät")], end: "2026-12-27T09:01:00Z"),
+        ]), time: .arrival(date("2026-12-27T09:00:00Z")))
+        XCTAssertEqual(page.itineraries.map { $0.legs[0].lineName }, ["ok"])
+        XCTAssertEqual(page.cursor, "zurueck")
+    }
+
+    func testWalkOnlyAppearsOnFirstPageOnly() async throws {
+        let api = client(plan([], direct: [itinerary([leg("WALK", "")])]))
+        let first = try await api.journeys(from: location(), to: location(), time: .departure(.now))
+        let second = try await api.journeys(from: location(), to: location(), time: .departure(.now), cursor: "c")
+        XCTAssertEqual(first.itineraries.count, 1)
+        XCTAssertTrue(first.itineraries[0].isWalkOnly)
+        XCTAssertTrue(second.itineraries.isEmpty)
+    }
+
+    func testErrors() async throws {
+        for (body, status, expected) in [
+            ("", 429, TransitError.rateLimited), ("", 500, .server(status: 500)), ("<html>", 200, .unreadableResponse),
+        ] {
+            do {
+                _ = try await client(body, status: status).searchLocations("x")
+                XCTFail("Fehler erwartet")
+            } catch { XCTAssertEqual(error as? TransitError, expected) }
+        }
+        let offline = TransitClient(userAgent: "t") { _ in throw URLError(.notConnectedToInternet) }
+        do {
+            _ = try await offline.searchLocations("x")
+            XCTFail("Fehler erwartet")
+        } catch { XCTAssertEqual(error as? TransitError, .offline) }
+    }
+
+    func testLocationSearchKeepsGermanResults() async throws {
+        let body = """
+        [{"type":"STOP","id":"1","name":"Freiburg Hbf","lat":47.997,"lon":7.841,"tokens":[],"score":1,
+          "areas":[{"name":"Freiburg","adminLevel":6,"matched":true,"default":true}]},
+         {"type":"STOP","id":"2","name":"Fribourg","lat":46.803,"lon":7.151,"tokens":[],"areas":[],"score":1},
+         {"type":"ADDRESS","id":"","name":"Weg","street":"Weg","houseNumber":"7","country":"DE",
+          "lat":50.001,"lon":9,"tokens":[],"areas":[],"score":1},
+         {"type":"ADDRESS","id":"","name":"Weg","street":"Weg","houseNumber":"7","country":"DE",
+          "lat":50,"lon":9,"tokens":[],"areas":[],"score":1}]
+        """
+        let result = try await client(body).searchLocations("Frei")
+        XCTAssertEqual(result.map(\.title), ["Freiburg Hbf", "Weg 7"])
+        XCTAssertEqual(result[0].subtitle, "Freiburg")
+    }
+}

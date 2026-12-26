@@ -1,0 +1,36 @@
+import SwiftUI
+
+/// Quellenangaben (von Transitous und OpenStreetMap verlangt) und Hinweise.
+struct InfoView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Gültigkeit") {
+                    Text("NahWeg zeigt nur Verbindungen mit Nah- und Regionalverkehr. Einzelne IC-Strecken, auf denen das Deutschlandticket ausnahmsweise gilt, erscheinen nicht. Alle Angaben ohne Gewähr; maßgeblich sind die Bedingungen der Verkehrsunternehmen.")
+                    Text("NahWeg ist ein unabhängiges Projekt und kein Angebot der Deutschen Bahn oder der Verkehrsverbünde.")
+                }
+                Section("Daten") {
+                    Link("Fahrplandaten: Transitous und Quellen", destination: URL(string: "https://transitous.org/sources/")!)
+                    Link("Kartendaten: © OpenStreetMap-Mitwirkende", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                    Link("Transitous unterstützen", destination: URL(string: "https://transitous.org/donate/")!)
+                }
+                Section("Datenschutz") {
+                    Text("Suchbegriffe, Start, Ziel und Zeit gehen zur Berechnung an Transitous. NahWeg selbst speichert nichts und enthält weder Werbung noch Tracking.")
+                    Link("Datenschutz bei Transitous", destination: URL(string: "https://transitous.org/privacy/")!)
+                }
+                Section {
+                    LabeledContent("Version", value: AppConfig.version)
+                }
+            }
+            .navigationTitle("Info")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+        }
+    }
+}
