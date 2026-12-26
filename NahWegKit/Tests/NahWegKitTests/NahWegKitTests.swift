@@ -264,7 +264,7 @@ final class NahWegKitTests: XCTestCase {
 
     // MARK: Mitteilungen
 
-    func testLongWaitsAreHidden() async throws {
+    func testWaitLimit() async throws {
         func trip(_ departure: String, walk: Bool = false) -> String {
             let first = live("RE1", ("08:00", "08:10"), ("08:00", "08:10"))
             let second = live("RE2", (departure, "11:00"), (departure, "11:00"))
@@ -272,8 +272,14 @@ final class NahWegKitTests: XCTestCase {
         }
         // Ankunft 08:10; genau 60 Minuten sind noch erlaubt, der Fußweg (5 Min.) zählt nicht als Warten.
         let page = try await search(plan([trip("09:10"), trip("09:11"), trip("09:15", walk: true), trip("09:16", walk: true)]))
-        XCTAssertEqual(page.itineraries.map { $0.longestWait / 60 }, [60, 60])
-        XCTAssertEqual(page.hiddenLongWaits, 2)
+        XCTAssertEqual(page.itineraries.map { $0.longestWait / 60 }, [60, 61, 60, 61])
+        XCTAssertEqual(page.itineraries.map(WaitLimit.standard.allows), [true, false, true, false])
+        XCTAssertTrue(page.itineraries.allSatisfy(WaitLimit(minutes: nil).allows))
+        XCTAssertTrue(WaitLimit.choices.contains(.standard))
+
+        for limit in WaitLimit.choices {
+            XCTAssertEqual(try JSONDecoder().decode(WaitLimit.self, from: JSONEncoder().encode(limit)), limit)
+        }
     }
 
     func testClockIsGermanTime() {

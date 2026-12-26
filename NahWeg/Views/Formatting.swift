@@ -1,6 +1,10 @@
 import Foundation
 import NahWegKit
 
+extension WaitLimit {
+    var label: String { minutes.map { "\($0) Min." } ?? "unbegrenzt" }
+}
+
 extension Date {
     /// "12:57 Uhr, in 19 Min."
     func departureText(at now: Date) -> String {

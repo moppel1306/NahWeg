@@ -20,12 +20,16 @@ final class JourneySearch {
     var timeChoice = TimeChoice.now
     var date = Date.now
     var sort = JourneySort.fastest
+    /// Bleibt gespeichert und wirkt sofort, ohne neue Suche.
+    var waitLimit: WaitLimit {
+        didSet { waitLimitFile.save(waitLimit) }
+    }
+    /// Blendet lange Wartezeiten nur für die aktuelle Suche ein.
+    var showsLongWaits = false
 
     private(set) var phase = Phase.loading
     private(set) var isLoadingMore = false
     private(set) var loadMoreError: String?
-    /// Wegen zu langer Wartezeit beim Umsteigen ausgeblendet
-    private(set) var hiddenLongWaits = 0
     private var found: [Itinerary] = []
     private var cursor: String?
     /// Start und Ziel der laufenden Suche, auch für weitere Seiten
@@ -34,6 +38,7 @@ final class JourneySearch {
     /// Verhindert, dass eine überholte Antwort neuere Ergebnisse überschreibt.
     private var generation = 0
 
+    private let waitLimitFile = LocalFile<WaitLimit>(url: LocalFile<WaitLimit>.defaultURL("Wartezeit.json"))
     let favorites = FavoriteRoutes()
     let frequentPlaces = FrequentPlaces()
     let client = TransitClient(userAgent: AppConfig.userAgent)
@@ -41,7 +46,16 @@ final class JourneySearch {
     var canSearch: Bool { from != nil && to != nil && from != to }
     var arriveBy: Bool { timeChoice == .arrival }
     var canLoadMore: Bool { cursor != nil }
-    var results: [Itinerary] { found.ranked(by: sort, arriveBy: arriveBy) }
+    var results: [Itinerary] {
+        found.filter { showsLongWaits || waitLimit.allows($0) }.ranked(by: sort, arriveBy: arriveBy)
+    }
+    var hiddenLongWaits: Int {
+        showsLongWaits ? 0 : found.filter { !waitLimit.allows($0) }.count
+    }
+
+    init() {
+        waitLimit = waitLimitFile.load() ?? .standard
+    }
 
     func swapPlaces() { (from, to) = (to, from) }
 
@@ -51,7 +65,7 @@ final class JourneySearch {
         let current = generation
         phase = from == .currentPosition || to == .currentPosition ? .locating : .loading
         found = []
-        hiddenLongWaits = 0
+        showsLongWaits = false
         cursor = nil
         loadMoreError = nil
         activePlaces = nil
@@ -65,7 +79,6 @@ final class JourneySearch {
             let page = try await client.journeys(from: places.from, to: places.to, time: activeTime)
             guard current == generation else { return }
             found = page.itineraries
-            hiddenLongWaits = page.hiddenLongWaits
             cursor = page.cursor
             activePlaces = (page.from, page.to)
             adoptRefreshedStops(old: places, new: (page.from, page.to))
@@ -115,7 +128,6 @@ final class JourneySearch {
                 from: places.from, to: places.to, time: activeTime, cursor: cursor)
             guard current == generation else { return }
             found = (found + page.itineraries).removingDuplicates()
-            hiddenLongWaits += page.hiddenLongWaits
             self.cursor = page.cursor
         } catch is CancellationError {
             return

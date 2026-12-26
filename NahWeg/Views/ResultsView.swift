@@ -26,6 +26,14 @@ struct ResultsView: View {
                 }
             }
 
+            if search.hiddenLongWaits > 0, !search.results.isEmpty {
+                Section {
+                    showHiddenButton
+                } footer: {
+                    Text(hiddenText)
+                }
+            }
+
             if search.phase == .loaded, search.canLoadMore {
                 Section {
                     Button {
@@ -39,10 +47,7 @@ struct ResultsView: View {
                     }
                     .disabled(search.isLoadingMore)
                 } footer: {
-                    VStack(alignment: .leading) {
-                        if let error = search.loadMoreError { Text(error) }
-                        if search.hiddenLongWaits > 0, !search.results.isEmpty { Text(hiddenText) }
-                    }
+                    if let error = search.loadMoreError { Text(error) }
                 }
             }
         }
@@ -64,11 +69,15 @@ struct ResultsView: View {
                     Button("Erneut versuchen") { Task { await search.search() } }
                 }
             case .loaded where search.results.isEmpty:
-                ContentUnavailableView(
-                    "Keine Verbindung gefunden", systemImage: "tram",
-                    description: Text(search.hiddenLongWaits > 0
+                ContentUnavailableView {
+                    Label("Keine Verbindung gefunden", systemImage: "tram")
+                } description: {
+                    Text(search.hiddenLongWaits > 0
                         ? hiddenText
-                        : "In diesem Zeitraum gibt es keine Verbindung nur mit Nah- und Regionalverkehr."))
+                        : "In diesem Zeitraum gibt es keine Verbindung nur mit Nah- und Regionalverkehr.")
+                } actions: {
+                    if search.hiddenLongWaits > 0 { showHiddenButton }
+                }
             case .loaded:
                 EmptyView()
             }
@@ -91,9 +100,13 @@ struct ResultsView: View {
         .onFirstAppear { await search.search() }
     }
 
+    private var showHiddenButton: some View {
+        Button("Trotzdem anzeigen") { search.showsLongWaits = true }
+    }
+
     private var hiddenText: String {
         let count = search.hiddenLongWaits == 1 ? "1 Verbindung" : "\(search.hiddenLongWaits) Verbindungen"
-        return "\(count) mit mehr als 60 Min. Wartezeit beim Umsteigen ausgeblendet."
+        return "\(count) mit mehr als \(search.waitLimit.label) Wartezeit beim Umsteigen ausgeblendet."
     }
 }
 

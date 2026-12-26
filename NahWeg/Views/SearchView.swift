@@ -53,6 +53,9 @@ struct SearchView: View {
                     if search.timeChoice != .now {
                         DatePicker(search.timeChoice.rawValue, selection: $search.date)
                     }
+                    Picker("Wartezeit je Umstieg bis", selection: $search.waitLimit) {
+                        ForEach(WaitLimit.choices, id: \.self) { Text($0.label) }
+                    }
                 }
 
                 Section {
