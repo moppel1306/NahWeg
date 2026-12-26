@@ -128,11 +128,11 @@ private struct JourneyRow: View {
                     Text(itinerary.transfers.transferText)
                 }
                 if let delay = itinerary.departureDelay {
-                    Text(delay > 0 ? "Abfahrt +\(delay)" : "Abfahrt pünktlich")
+                    Text(delay > 0 ? "\(delay) Min. später als geplant" : "Abfahrt pünktlich")
                         .foregroundStyle(delay > 0 ? .red : .green)
                 }
-                if let delay = itinerary.arrivalDelay, delay > 0 {
-                    Text("Ankunft +\(delay)")
+                if let delay = itinerary.arrivalDelay, delay > 0, (itinerary.departureDelay ?? 0) <= 0 {
+                    Text("Ankunft \(delay) Min. später")
                         .foregroundStyle(.red)
                 }
                 if !Calendar.current.isDateInToday(itinerary.startTime) {

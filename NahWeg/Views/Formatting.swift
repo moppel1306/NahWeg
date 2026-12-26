@@ -2,6 +2,18 @@ import Foundation
 
 extension Date {
     var clock: String { formatted(date: .omitted, time: .shortened) }
+
+    /// "12:57 Uhr, in 19 Min."
+    func departureText(at now: Date) -> String {
+        let seconds = Int(timeIntervalSince(now))
+        let text = "\(clock) Uhr"
+        switch seconds {
+        case ..<(-60): return "\(text), schon abgefahren"
+        case ..<60: return "\(text), jetzt"
+        case ..<(12 * 3600): return "\(text), in \((seconds / 60 * 60).durationText)"
+        default: return text
+        }
+    }
 }
 
 extension Int {

@@ -36,6 +36,12 @@ struct JourneyDetailView: View {
             }
 
             Section {
+                if let departure = itinerary.transitLegs.first?.startTime {
+                    TimelineView(.everyMinute) { context in
+                        LabeledContent("Abfahrt", value: departure.departureText(at: context.date))
+                            .bold()
+                    }
+                }
                 LabeledContent("Reisezeit", value: itinerary.duration.durationText)
                 if !itinerary.isWalkOnly {
                     LabeledContent("Umstiege", value: String(itinerary.transfers))
@@ -153,9 +159,9 @@ private struct TransitLegSection: View {
 
     var body: some View {
         Section {
-            stopRow(leg.from, time: leg.scheduledStartTime, delay: leg.departureDelayMinutes)
+            stopRow(leg.from, time: leg.startTime, planned: leg.scheduledStartTime, delay: leg.departureDelayMinutes)
             if let stops = leg.intermediateStops, !stops.isEmpty {
-                DisclosureGroup("\(stops.count) Zwischenhalte · \(leg.duration.durationText)") {
+                DisclosureGroup("\(stops.count == 1 ? "1 Zwischenhalt" : "\(stops.count) Zwischenhalte") · \(leg.duration.durationText)") {
                     ForEach(Array(stops.enumerated()), id: \.offset) { _, stop in
                         HStack {
                             Text((stop.departure ?? stop.arrival)?.clock ?? "")
@@ -168,7 +174,7 @@ private struct TransitLegSection: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             }
-            stopRow(leg.to, time: leg.scheduledEndTime, delay: leg.arrivalDelayMinutes)
+            stopRow(leg.to, time: leg.endTime, planned: leg.scheduledEndTime, delay: leg.arrivalDelayMinutes)
         } header: {
             HStack {
                 Text(leg.lineName).bold()
@@ -182,17 +188,23 @@ private struct TransitLegSection: View {
         }
     }
 
-    private func stopRow(_ place: Place, time: Date, delay: Int) -> some View {
+    private func stopRow(_ place: Place, time: Date, planned: Date, delay: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(time.clock)
-                .monospacedDigit()
-                .bold()
-            if leg.realTime {
-                Text(delay >= 0 ? "+\(delay)" : "\(delay)")
-                    .monospacedDigit()
-                    .foregroundStyle(delay > 0 ? .red : .green)
-                    .accessibilityLabel(delayDescription(delay))
+            // Groß die tatsächliche Zeit; die Planzeit nur durchgestrichen darunter.
+            VStack(alignment: .leading) {
+                Text(time.clock)
+                    .bold()
+                    .foregroundStyle(timeColor(delay))
+                if delay != 0 {
+                    Text(planned.clock)
+                        .font(.caption)
+                        .strikethrough()
+                        .foregroundStyle(Color.secondary)
+                }
             }
+            .monospacedDigit()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(delay == 0 ? time.clock : "\(time.clock), geplant \(planned.clock)")
             Text(place.name)
                 .strikethrough(leg.cancelled == true || place.cancelled == true)
             Spacer()
@@ -210,8 +222,8 @@ private struct TransitLegSection: View {
         }
     }
 
-    private func delayDescription(_ delay: Int) -> String {
-        if delay == 0 { return "pünktlich" }
-        return delay > 0 ? "\(delay) Minuten später" : "\(-delay) Minuten früher"
+    private func timeColor(_ delay: Int) -> Color {
+        guard leg.realTime else { return .primary }
+        return delay > 0 ? .red : .green
     }
 }
