@@ -159,22 +159,18 @@ private struct TransitLegSection: View {
 
     var body: some View {
         Section {
-            stopRow(leg.from, time: leg.startTime, planned: leg.scheduledStartTime, delay: leg.departureDelayMinutes)
+            stopRow(leg.from, time: leg.startTime, planned: leg.scheduledStartTime)
             if let stops = leg.intermediateStops, !stops.isEmpty {
                 DisclosureGroup("\(stops.count == 1 ? "1 Zwischenhalt" : "\(stops.count) Zwischenhalte") · \(leg.duration.durationText)") {
                     ForEach(Array(stops.enumerated()), id: \.offset) { _, stop in
-                        HStack {
-                            Text((stop.departure ?? stop.arrival)?.clock ?? "")
-                                .monospacedDigit()
-                            Text(stop.name)
+                        if let time = stop.expectedTime {
+                            stopRow(stop, time: time, planned: stop.plannedTime ?? time)
                         }
-                        .font(.subheadline)
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
             }
-            stopRow(leg.to, time: leg.endTime, planned: leg.scheduledEndTime, delay: leg.arrivalDelayMinutes)
+            stopRow(leg.to, time: leg.endTime, planned: leg.scheduledEndTime)
         } header: {
             HStack {
                 Text(leg.lineName).bold()
@@ -188,8 +184,11 @@ private struct TransitLegSection: View {
         }
     }
 
-    private func stopRow(_ place: Place, time: Date, planned: Date, delay: Int) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+    private func stopRow(_ place: Place, time: Date, planned: Date) -> some View {
+        let delay = Int((time.timeIntervalSince(planned) / 60).rounded())
+        let isCancelled = leg.cancelled == true || place.cancelled == true
+
+        return HStack(alignment: .firstTextBaseline) {
             // Groß die tatsächliche Zeit; die Planzeit nur durchgestrichen darunter.
             VStack(alignment: .leading) {
                 Text(time.clock)
@@ -205,8 +204,15 @@ private struct TransitLegSection: View {
             .monospacedDigit()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(delay == 0 ? time.clock : "\(time.clock), geplant \(planned.clock)")
-            Text(place.name)
-                .strikethrough(leg.cancelled == true || place.cancelled == true)
+            VStack(alignment: .leading) {
+                Text(place.name)
+                    .strikethrough(isCancelled)
+                if isCancelled {
+                    Text("Halt entfällt")
+                        .font(.caption)
+                        .foregroundStyle(Color.red)
+                }
+            }
             Spacer()
             if let track = place.displayTrack {
                 VStack(alignment: .trailing) {

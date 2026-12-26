@@ -81,6 +81,10 @@ public extension Itinerary {
 }
 
 public extension Place {
+    /// Zeit an einem Zwischenhalt: Abfahrt, am Endpunkt einer Linie Ankunft.
+    var expectedTime: Date? { departure ?? arrival }
+    var plannedTime: Date? { departure == nil ? scheduledArrival : scheduledDeparture }
+
     /// Gleis, wie es am Bahnsteig steht.
     var displayTrack: String? { signposted(track ?? scheduledTrack) }
 

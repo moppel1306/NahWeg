@@ -89,6 +89,8 @@ public struct Place: Decodable, Hashable, Sendable {
     let stopId: String?
     public let arrival: Date?
     public let departure: Date?
+    let scheduledArrival: Date?
+    let scheduledDeparture: Date?
     public let cancelled: Bool?
     let alerts: [ServiceAlert]?
 }

@@ -262,6 +262,18 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertNil(result.legs[0].to.formerTrack)
     }
 
+    func testIntermediateStopTimes() async throws {
+        let stop = #"""
+        "intermediateStops":[{"name":"Brake","lat":52,"lon":8.6,
+         "scheduledArrival":"2026-12-27T08:04:00Z","arrival":"2026-12-27T08:34:00Z",
+         "scheduledDeparture":"2026-12-27T08:05:00Z","departure":"2026-12-27T08:35:00Z"}],
+        """#
+        let result = try await journey([live("RE78", ("08:00", "08:10"), ("08:30", "08:40"), extra: stop)])
+        let brake = try XCTUnwrap(result.legs[0].intermediateStops?.first)
+        XCTAssertEqual(brake.expectedTime, date("2026-12-27T08:35:00Z"))
+        XCTAssertEqual(brake.plannedTime, date("2026-12-27T08:05:00Z"))
+    }
+
     func testTrackNumbers() throws {
         func place(_ stop: String, planned: String, now: String? = nil) throws -> Place {
             try JSONDecoder().decode(Place.self, from: Data(
