@@ -284,6 +284,80 @@ final class NahWegKitTests: XCTestCase {
         XCTAssertEqual(unnumbered.itineraries.map { $0.legs[0].lineName }, ["IC87 (x)"])
     }
 
+    func testReleasedICGetsLiveData() async throws {
+        func t(_ s: String) -> String { "\"2026-12-27T\(s):00Z\"" }
+        func stop(_ name: String, _ arrival: (String, String)?, _ departure: (String, String)?, track: String) -> String {
+            var fields = ["\"name\":\"\(name)\",\"lat\":53,\"lon\":8,\"track\":\"\(track)\""]
+            if let arrival { fields.append("\"scheduledArrival\":\(t(arrival.0)),\"arrival\":\(t(arrival.1))") }
+            if let departure { fields.append("\"scheduledDeparture\":\(t(departure.0)),\"departure\":\(t(departure.1))") }
+            return "{" + fields.joined(separator: ",") + "}"
+        }
+        // Freigegeben ist nur Bremen–Emden, der Zug kommt aus Hannover und fährt weiter.
+        let train = """
+        {"mode":"LONG_DISTANCE","displayName":"IC 2432","tripShortName":"IC 2432","agencyName":"DB Fernverkehr AG",
+         "duration":1,"realTime":true,"cancelled":false,
+         "startTime":\(t("07:00")),"endTime":\(t("10:00")),"scheduledStartTime":\(t("07:00")),"scheduledEndTime":\(t("10:00")),
+         "from":\(stop("Hannover", nil, ("07:00", "07:00"), track: "12")),
+         "intermediateStops":[\(stop("Bremen", ("08:15", "08:25"), ("08:20", "08:30"), track: "3")),
+           \(stop("Oldenburg", ("08:40", "08:52"), ("08:41", "08:53"), track: "7")),
+           \(stop("Emden", ("09:00", "09:12"), ("09:05", "09:15"), track: "5"))],
+         "to":\(stop("Norddeich", ("10:00", "10:10"), nil, track: "1"))}
+        """
+        let trip = itinerary([train])
+        let ic = live("IC56 (52432)", ("08:20", "09:00"), ("08:20", "09:00"), realTime: false,
+                      extra: "\"tripShortName\":\"052432\",\"agencyName\":\"DB Fernverkehr (Codesharing)\",")
+        let walkBefore = live("", ("08:15", "08:20"), ("08:15", "08:20"), realTime: false)
+            .replacingOccurrences(of: "REGIONAL_RAIL", with: "WALK")
+        let walkAfter = live("", ("09:00", "09:10"), ("09:00", "09:10"), realTime: false)
+            .replacingOccurrences(of: "REGIONAL_RAIL", with: "WALK")
+        let planned = itinerary([walkBefore, ic, walkAfter], start: "2026-12-27T08:15:00Z", end: "2026-12-27T09:10:00Z")
+        func entry(_ name: String, _ time: String, _ id: String, live: Bool) -> String {
+            "{\"displayName\":\"\(name)\",\"tripId\":\"\(id)\",\"realTime\":\(live),\"place\":{\"scheduledDeparture\":\(t(time))}}"
+        }
+        let base = try await search(plan([planned])).itineraries[0]
+
+        func refresh(_ entries: [String], tripStatus: Int = 200) async throws -> Itinerary {
+            let api = TransitClient(userAgent: "Test/1 (x)") { request in
+                let url = request.url!.absoluteString
+                if url.contains("v5/stoptimes") {
+                    XCTAssertTrue(url.contains("time=2026-12-27T08:20:00Z") && url.contains("mode=LONG_DISTANCE"), url)
+                    return (Data("{\"stopTimes\":[\(entries.joined(separator: ","))]}".utf8), 200)
+                }
+                if url.contains("v5/trip") {
+                    XCTAssertTrue(url.contains("tripId=richtig&"), url)
+                    return (Data(trip.utf8), tripStatus)
+                }
+                return (Data(planned.utf8), 200)
+            }
+            return try await api.refresh(base)
+        }
+
+        let entries = [
+            entry("IC 2432", "08:20", "ohne-live", live: false), entry("IC 2430", "08:20", "anderer", live: true),
+            entry("IC 2432", "10:20", "später", live: true), entry("IC 2432", "08:20", "richtig", live: true),
+        ]
+        let fresh = try await refresh(entries)
+        let leg = fresh.legs[1]
+        XCTAssertEqual([leg.departureDelayMinutes, leg.arrivalDelayMinutes], [10, 12])
+        XCTAssertEqual([leg.from.name, leg.to.name, leg.from.track, leg.to.track], ["Bremen", "Emden", "3", "5"])
+        XCTAssertEqual(leg.intermediateStops?.map(\.name), ["Oldenburg"])
+        XCTAssertTrue(leg.realTime)
+        XCTAssertTrue(TicketRules.isCovered(fresh))
+        XCTAssertEqual(leg.lineName, "IC 2432")
+        XCTAssertEqual(fresh.startTime, date("2026-12-27T08:25:00Z"))
+        XCTAssertEqual(fresh.endTime, date("2026-12-27T09:22:00Z"))
+        XCTAssertEqual(fresh.leaveTime, date("2026-12-27T08:20:00Z"))
+        XCTAssertEqual(fresh.problems, [])
+
+        // Ohne passenden Zug bleibt der Plan, bei einem Fehler gilt die Aktualisierung als gescheitert.
+        let unmatched = try await refresh([entries[1], entries[2]])
+        XCTAssertEqual(unmatched.legs[1].startTime, date("2026-12-27T08:20:00Z"))
+        do {
+            _ = try await refresh(entries, tripStatus: 500)
+            XCTFail("Fehler erwartet")
+        } catch { XCTAssertEqual(error as? TransitError, .server(status: 500)) }
+    }
+
     func testStopAccess() async throws {
         func check(
             _ start: Location, _ access: StopAccess, egress: StopAccess = StopAccess(),

@@ -124,10 +124,11 @@ public extension TransitClient {
     /// Holt die aktuellen Zeiten für genau diese Verbindung.
     func refresh(_ itinerary: Itinerary) async throws -> Itinerary {
         guard let reference = itinerary.reference else { return itinerary }
-        return try await get("v6/refresh-itinerary", [
+        let fresh: Itinerary = try await get("v6/refresh-itinerary", [
             ("itineraryId", reference),
             ("detailedLegs", "false"),
             ("language", "de"),
         ])
+        return try await addingLiveICs(to: fresh)
     }
 }

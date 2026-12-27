@@ -88,7 +88,7 @@ public enum TicketHint: Hashable, Sendable {
         case .unknownTrain(let line):
             "„\(line)“ ist keine bekannte Nahverkehrsgattung. Prüfe, ob das Ticket in diesem Zug gilt."
         case .releasedIC(let line):
-            "\(line) ist laut Fahrplandaten auf diesem Abschnitt für Nahverkehrstickets freigegeben, nur in der 2. Klasse. Prüfe das vor der Fahrt bei der Bahn. Verspätungen dieses Zuges kennt die App nicht."
+            "\(line) ist laut Fahrplandaten auf diesem Abschnitt für Nahverkehrstickets freigegeben, nur in der 2. Klasse. Prüfe das vor der Fahrt bei der Bahn."
         case .ferry:
             "Enthält eine Fähre. Das Ticket gilt nur auf Fähren, die zum Nahverkehr gehören."
         case .funicular:
