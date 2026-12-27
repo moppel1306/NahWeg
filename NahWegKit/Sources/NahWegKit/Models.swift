@@ -119,8 +119,21 @@ public struct Leg: Codable, Hashable, Sendable {
     /// Zu Fuß oder mit dem Rad, also ohne Bus und Bahn
     public var isOwnWay: Bool { mode == .walk || mode == .bike }
 
+    /// IC auf einem Abschnitt, der für Nahverkehrstickets freigegeben ist.
+    /// Die Fahrplandaten führen ihn dort zusätzlich als Regionalzug, mit eigenem
+    /// Betreibernamen und um 50000 erhöhter Zugnummer ("IC56 (52432)" für IC 2432).
+    /// Endet eine Freigabe, verschwindet mit dem Fahrplanwechsel auch dieser Eintrag.
+    var isReleasedIC: Bool {
+        mode == .regionalRail && agencyName == "DB Fernverkehr (Codesharing)"
+            && [displayName, routeShortName].contains { $0?.hasPrefix("IC") == true && $0?.hasPrefix("ICE") == false }
+    }
+
     public var lineName: String {
-        [displayName, routeShortName, tripShortName]
+        // So steht der Zug auf der Anzeige am Bahnhof.
+        if isReleasedIC, let number = tripShortName.flatMap({ Int($0) }), (50_001..<60_000).contains(number) {
+            return "IC \(number - 50_000)"
+        }
+        return [displayName, routeShortName, tripShortName]
             .compactMap { $0 }
             .first { !$0.isEmpty } ?? "Linie"
     }

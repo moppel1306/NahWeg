@@ -2,9 +2,9 @@ import Foundation
 
 /// Was mit dem Deutschlandticket fahrbar ist.
 ///
-/// Die Regel ist bewusst streng: Fernverkehr fällt immer heraus, auch auf den
-/// wenigen Strecken, auf denen einzelne IC freigegeben sind. Lieber fehlt eine
-/// erlaubte Verbindung, als dass eine ungültige angezeigt wird.
+/// Die Regel ist bewusst streng: Fernverkehr fällt heraus, außer er ist in den
+/// Fahrplandaten für Nahverkehrstickets freigegeben (`Leg.isReleasedIC`). Lieber
+/// fehlt eine erlaubte Verbindung, als dass eine ungültige angezeigt wird.
 public enum TicketRules {
     /// Wird als Filter an den Server geschickt.
     public static let allowedModes: [Mode] = [
@@ -33,6 +33,7 @@ public enum TicketRules {
     /// oder Fernbus fälschlich als Nahverkehr führt.
     public static func isCovered(_ leg: Leg) -> Bool {
         guard accepted.contains(leg.mode) else { return false }
+        if leg.isReleasedIC { return true }
         let agency = leg.agencyName?.lowercased() ?? ""
         if longDistanceOperators.contains(where: agency.contains) { return false }
         guard railModes.contains(leg.mode) else { return true }
@@ -54,8 +55,11 @@ public enum TicketRules {
             .flatMap { [$0.from] + ($0.intermediateStops ?? []) + [$0.to] }
             .first { !GermanyBorder.contains(lat: $0.lat, lon: $0.lon) }
         if let abroad { hints.append(.abroad(stop: abroad.name)) }
+        if let released = transit.first(where: \.isReleasedIC) {
+            hints.append(.releasedIC(line: released.shortLineName))
+        }
         if let unknown = transit.first(where: {
-            railModes.contains($0.mode) && !regionalPrefixes.contains(linePrefix($0.lineName))
+            !$0.isReleasedIC && railModes.contains($0.mode) && !regionalPrefixes.contains(linePrefix($0.lineName))
         }) {
             hints.append(.unknownTrain(line: unknown.lineName))
         }
@@ -73,6 +77,7 @@ public enum TicketRules {
 public enum TicketHint: Hashable, Sendable {
     case abroad(stop: String)
     case unknownTrain(line: String)
+    case releasedIC(line: String)
     case ferry
     case funicular
 
@@ -82,6 +87,8 @@ public enum TicketHint: Hashable, Sendable {
             "Die Fahrt führt über „\(stop)“, vermutlich außerhalb Deutschlands. Dort gilt das Ticket nur auf einzelnen Strecken."
         case .unknownTrain(let line):
             "„\(line)“ ist keine bekannte Nahverkehrsgattung. Prüfe, ob das Ticket in diesem Zug gilt."
+        case .releasedIC(let line):
+            "\(line) ist laut Fahrplandaten auf diesem Abschnitt für Nahverkehrstickets freigegeben, nur in der 2. Klasse. Prüfe das vor der Fahrt bei der Bahn. Verspätungen dieses Zuges kennt die App nicht."
         case .ferry:
             "Enthält eine Fähre. Das Ticket gilt nur auf Fähren, die zum Nahverkehr gehören."
         case .funicular:

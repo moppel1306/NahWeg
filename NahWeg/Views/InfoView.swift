@@ -9,7 +9,7 @@ struct InfoView: View {
         NavigationStack {
             List {
                 Section("Gültigkeit") {
-                    Text("D-TicketPlaner zeigt nur Verbindungen mit Nah- und Regionalverkehr. Einzelne IC-Strecken, auf denen das Deutschlandticket ausnahmsweise gilt, erscheinen nicht. Alle Angaben ohne Gewähr; maßgeblich sind die Bedingungen der Verkehrsunternehmen.")
+                    Text("D-TicketPlaner zeigt nur Verbindungen mit Nah- und Regionalverkehr. IC erscheinen nur auf Abschnitten, die laut Fahrplandaten für Nahverkehrstickets freigegeben sind. Alle Angaben ohne Gewähr; maßgeblich sind die Bedingungen der Verkehrsunternehmen.")
                     Text("D-TicketPlaner ist ein unabhängiges Projekt und kein Angebot der Deutschen Bahn oder der Verkehrsverbünde.")
                 }
                 Section("Daten") {

@@ -264,6 +264,26 @@ final class NahWegKitTests: XCTestCase {
 
     // MARK: Mitteilungen
 
+    func testReleasedIC() async throws {
+        func ic(_ name: String, number: String, agency: String, mode: String = "REGIONAL_RAIL") -> String {
+            leg(mode, name, agency: agency)
+                .replacingOccurrences(of: "\"duration\"", with: "\"tripShortName\":\"\(number)\",\"duration\"")
+        }
+        let released = "DB Fernverkehr (Codesharing)"
+        let page = try await search(plan([
+            itinerary([ic("IC56 (52432)", number: "052432", agency: released)]),
+            itinerary([ic("IC 2432", number: "IC 2432", agency: "DB Fernverkehr AG", mode: "LONG_DISTANCE")]),
+            itinerary([ic("IC56 (52432)", number: "052432", agency: "DB Fernverkehr AG")]),
+            itinerary([ic("ICE33 (51033)", number: "051033", agency: released)]),
+            itinerary([ic("IC 2432", number: "052432", agency: released, mode: "LONG_DISTANCE")]),
+        ]))
+        XCTAssertEqual(page.itineraries.map { $0.legs[0].lineName }, ["IC 2432"])
+        XCTAssertEqual(TicketRules.hints(for: page.itineraries[0]), [.releasedIC(line: "IC 2432")])
+
+        let unnumbered = try await search(plan([itinerary([ic("IC87 (x)", number: "x", agency: released)])]))
+        XCTAssertEqual(unnumbered.itineraries.map { $0.legs[0].lineName }, ["IC87 (x)"])
+    }
+
     func testStopAccess() async throws {
         func check(
             _ start: Location, _ access: StopAccess, egress: StopAccess = StopAccess(),

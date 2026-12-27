@@ -44,7 +44,8 @@ Voraussetzungen: ein Mac mit **Xcode 26 oder neuer** und ein iPhone mit **iOS 26
 Tests: `cd NahWegKit && swift test`, ebenso in `Server/`
 
 Was als gültig zählt, steht in `NahWegKit/Sources/NahWegKit/TicketRules.swift`. Die Regel ist bewusst streng:
-Fernverkehr fällt immer heraus, auch auf Strecken mit einzelnen freigegebenen IC-Zügen.
+Fernverkehr fällt heraus, außer IC auf Abschnitten, die in den Fahrplandaten für Nahverkehrstickets freigegeben sind
+(Betreiber „DB Fernverkehr (Codesharing)“, Stand Dezember 2026: Bremen–Emden/Norddeich, Dresden–Chemnitz, Stuttgart–Singen–Konstanz).
 
 ## Fahrplandaten
 

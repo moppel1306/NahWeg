@@ -85,7 +85,7 @@ struct SearchView: View {
                     }
                     .disabled(!search.canSearch)
                 } footer: {
-                    Text("Nur Nah- und Regionalverkehr, ohne ICE, IC, EC, FlixTrain und Fernbus.")
+                    Text("Nur Nah- und Regionalverkehr sowie IC auf freigegebenen Abschnitten, ohne ICE, EC, FlixTrain und Fernbus.")
                 }
 
                 if !search.favorites.routes.isEmpty {
