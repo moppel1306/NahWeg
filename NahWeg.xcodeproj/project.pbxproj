@@ -208,10 +208,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "NahWeg-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = NahWeg;
+				INFOPLIST_KEY_CFBundleDisplayName = "D-TicketPlaner";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "NahWeg verwendet deinen Standort als Start oder Ziel der Verbindungssuche. Er wird dafür an den Fahrplandienst Transitous gesendet.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "D-TicketPlaner verwendet deinen Standort als Start oder Ziel der Verbindungssuche. Er wird dafür an den Fahrplandienst Transitous gesendet.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -240,10 +240,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "NahWeg-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = NahWeg;
+				INFOPLIST_KEY_CFBundleDisplayName = "D-TicketPlaner";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.navigation";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "NahWeg verwendet deinen Standort als Start oder Ziel der Verbindungssuche. Er wird dafür an den Fahrplandienst Transitous gesendet.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "D-TicketPlaner verwendet deinen Standort als Start oder Ziel der Verbindungssuche. Er wird dafür an den Fahrplandienst Transitous gesendet.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

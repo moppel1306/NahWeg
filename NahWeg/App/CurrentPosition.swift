@@ -10,9 +10,9 @@ enum PositionError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .denied:
-            "NahWeg darf deinen Standort nicht verwenden. Erlaube den Zugriff in den Einstellungen oder gib den Startort ein."
+            "D-TicketPlaner darf deinen Standort nicht verwenden. Erlaube den Zugriff in den Einstellungen oder gib den Startort ein."
         case .imprecise:
-            "Für die Suche braucht NahWeg den genauen Standort. Schalte ihn in den Einstellungen ein oder gib den Startort ein."
+            "Für die Suche braucht D-TicketPlaner den genauen Standort. Schalte ihn in den Einstellungen ein oder gib den Startort ein."
         case .unavailable:
             "Dein Standort ließ sich nicht bestimmen. Versuche es erneut oder gib den Startort ein."
         }

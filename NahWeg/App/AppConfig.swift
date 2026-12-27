@@ -9,6 +9,6 @@ enum AppConfig {
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
 
     static var userAgent: String {
-        "NahWeg/\(version) (+\(contactURL))"
+        "D-TicketPlaner/\(version) (+\(contactURL))"
     }
 }

@@ -1,4 +1,6 @@
-# NahWeg
+# D-TicketPlaner
+
+Im Code, im Repository und in Home Assistant heißt das Projekt weiterhin NahWeg.
 
 iPhone-App, die zwischen zwei Punkten die schnellste Verbindung findet, die mit dem Deutschlandticket fahrbar ist.
 

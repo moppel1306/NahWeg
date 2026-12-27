@@ -35,7 +35,7 @@ struct TrackingSection: View {
             }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("Erlaube NahWeg Mitteilungen, um an den Aufbruch erinnert zu werden.")
+            Text("Erlaube D-TicketPlaner Mitteilungen, um an den Aufbruch erinnert zu werden.")
         }
     }
 

@@ -92,7 +92,7 @@ struct SearchView: View {
                     favoritesSection
                 }
             }
-            .navigationTitle("NahWeg")
+            .navigationTitle("D-TicketPlaner")
             .toolbar {
                 Button("Info", systemImage: "info.circle") { showsInfo = true }
             }
